@@ -601,7 +601,7 @@ function AccountFormModal({
         </div>
         {!isEdit && (
           <p className="hint">
-            La deuda inicial es lo que ya debés en la tarjeta hoy; el saldo inicial es la plata que tenés
+            La deuda inicial es lo que ya debes en la tarjeta hoy; el saldo inicial es el dinero que tienes
             en la cuenta. Después, los saldos se calculan con los movimientos.
           </p>
         )}

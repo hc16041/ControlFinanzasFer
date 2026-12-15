@@ -124,7 +124,7 @@ export function Cards() {
         <p className="muted">Cargando tarjetas…</p>
       ) : cards.length === 0 ? (
         <div className="card empty-card">
-          <p className="empty">No tenés tarjetas activas.</p>
+          <p className="empty">No tienes tarjetas activas.</p>
           <Link to="/configuracion" className="secondary button-link">
             Crear tarjeta en Configuración
           </Link>

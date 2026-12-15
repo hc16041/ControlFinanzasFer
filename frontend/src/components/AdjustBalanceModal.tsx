@@ -23,7 +23,7 @@ export function AdjustBalanceModal({ account, onClose, onSaved }: AdjustBalanceM
     setError(null)
     const numeric = Number(value)
     if (!Number.isFinite(numeric)) {
-      setError('Ingresá un monto válido.')
+      setError('Ingresa un monto válido.')
       return
     }
     if (isCard && numeric < 0) {

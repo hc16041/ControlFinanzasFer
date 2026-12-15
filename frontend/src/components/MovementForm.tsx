@@ -159,7 +159,7 @@ export function MovementForm({
 
     const numericAmount = Number(amount)
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError('Ingresá un monto mayor que cero.')
+      setError('Ingresa un monto mayor que cero.')
       return
     }
     if (!date) {
@@ -170,11 +170,11 @@ export function MovementForm({
     let payload: Parameters<typeof api.createTransaction>[0]
     if (type === 'expense') {
       if (!fromAccountId) {
-        setError('Elegí la cuenta o tarjeta.')
+        setError('Elige la cuenta o tarjeta.')
         return
       }
       if (!categoryId) {
-        setError('Elegí una categoría.')
+        setError('Elige una categoría.')
         return
       }
       payload = {
@@ -188,7 +188,7 @@ export function MovementForm({
       }
     } else if (type === 'income') {
       if (!toAccountId) {
-        setError('Elegí la cuenta o tarjeta.')
+        setError('Elige la cuenta o tarjeta.')
         return
       }
       payload = {
@@ -202,7 +202,7 @@ export function MovementForm({
       }
     } else if (type === 'transfer') {
       if (!fromAccountId || !toAccountId) {
-        setError('Elegí las dos cuentas.')
+        setError('Elige las dos cuentas.')
         return
       }
       if (fromAccountId === toAccountId) {
@@ -220,7 +220,7 @@ export function MovementForm({
       }
     } else {
       if (!adjustmentAccountId) {
-        setError('Elegí una cuenta.')
+        setError('Elige una cuenta.')
         return
       }
       payload = {
@@ -297,7 +297,7 @@ export function MovementForm({
           <label className="field">
             <span>Categoría</span>
             <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-              <option value="">{type === 'expense' ? 'Elegí una categoría' : 'Sin categoría'}</option>
+              <option value="">{type === 'expense' ? 'Elige una categoría' : 'Sin categoría'}</option>
               {categoryOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
@@ -311,7 +311,7 @@ export function MovementForm({
           <label className="field">
             <span>Cuenta o tarjeta</span>
             <select value={fromAccountId} onChange={(event) => setFromAccountId(event.target.value)}>
-              <option value="">Elegí una cuenta</option>
+              <option value="">Elige una cuenta</option>
               {fromOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
@@ -325,7 +325,7 @@ export function MovementForm({
           <label className="field">
             <span>Cuenta o tarjeta</span>
             <select value={toAccountId} onChange={(event) => setToAccountId(event.target.value)}>
-              <option value="">Elegí una cuenta</option>
+              <option value="">Elige una cuenta</option>
               {toOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
@@ -340,7 +340,7 @@ export function MovementForm({
             <label className="field">
               <span>Desde</span>
               <select value={fromAccountId} onChange={(event) => setFromAccountId(event.target.value)}>
-                <option value="">Elegí una cuenta</option>
+                <option value="">Elige una cuenta</option>
                 {fromOptions.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
@@ -351,7 +351,7 @@ export function MovementForm({
             <label className="field">
               <span>Hacia</span>
               <select value={toAccountId} onChange={(event) => setToAccountId(event.target.value)}>
-                <option value="">Elegí una cuenta</option>
+                <option value="">Elige una cuenta</option>
                 {toOptions.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
@@ -359,7 +359,7 @@ export function MovementForm({
                 ))}
               </select>
             </label>
-            <p className="hint span-2">Para pagar una tarjeta, elegí la tarjeta en «Hacia».</p>
+            <p className="hint span-2">Para pagar una tarjeta, elige la tarjeta en «Hacia».</p>
           </>
         )}
 
@@ -370,7 +370,7 @@ export function MovementForm({
               value={adjustmentAccountId}
               onChange={(event) => setAdjustmentAccount(event.target.value)}
             >
-              <option value="">Elegí una cuenta</option>
+              <option value="">Elige una cuenta</option>
               {(adjustmentSide === 'from' ? fromOptions : toOptions).map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}

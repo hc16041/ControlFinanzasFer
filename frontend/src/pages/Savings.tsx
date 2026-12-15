@@ -68,11 +68,11 @@ export function Savings() {
     if (!modal) return
     const numeric = Number(amount)
     if (!Number.isFinite(numeric) || numeric <= 0) {
-      setFormError('Ingresá un monto mayor que cero.')
+      setFormError('Ingresa un monto mayor que cero.')
       return
     }
     if (!counterpartId) {
-      setFormError('Elegí una cuenta de efectivo o banco.')
+      setFormError('Elige una cuenta de efectivo o banco.')
       return
     }
     if (!date) {
@@ -236,7 +236,7 @@ export function Savings() {
               <label className="field">
                 <span>{modal === 'entry' ? 'Desde cuenta' : 'Hacia cuenta'}</span>
                 <select value={counterpartId} onChange={(event) => setCounterpartId(event.target.value)}>
-                  <option value="">Elegí una cuenta</option>
+                  <option value="">Elige una cuenta</option>
                   {counterpartAccounts.map((account) => (
                     <option key={account.id} value={account.id}>
                       {accountOptionLabel(account)}

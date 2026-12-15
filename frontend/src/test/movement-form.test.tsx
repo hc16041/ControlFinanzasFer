@@ -124,7 +124,7 @@ describe('MovementForm', () => {
     fireEvent.change(screen.getByLabelText('Cuenta o tarjeta'), { target: { value: 'card-1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar movimiento' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Elegí una categoría.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Elige una categoría.')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

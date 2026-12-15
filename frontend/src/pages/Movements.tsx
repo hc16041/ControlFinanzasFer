@@ -117,7 +117,7 @@ export function Movements() {
         <div>
           <h2>Movimientos</h2>
           <p className="page-sub">
-            Registrá gastos, ingresos y transferencias. Los saldos se calculan solos.
+            Registra gastos, ingresos y transferencias. Los saldos se calculan solos.
           </p>
         </div>
         <MonthNav month={month} onChange={setMonth} />

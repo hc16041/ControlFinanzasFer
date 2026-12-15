@@ -15,7 +15,7 @@ BACKUP_DIR="${BACKUP_DIR:-$ROOT/backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
 
 if ! command -v sqlite3 >/dev/null 2>&1; then
-  echo "Falta el cliente 'sqlite3'. Instalalo (por ejemplo: sudo apt-get install -y sqlite3) o hacé el respaldo desde el contenedor." >&2
+  echo "Falta el cliente 'sqlite3'. Instalalo (por ejemplo: sudo apt-get install -y sqlite3) o haz el respaldo desde el contenedor." >&2
   exit 2
 fi
 

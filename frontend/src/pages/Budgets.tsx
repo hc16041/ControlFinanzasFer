@@ -74,12 +74,12 @@ export function Budgets() {
     event.preventDefault()
     setFormError(null)
     if (!categoryId) {
-      setFormError('Elegí una categoría.')
+      setFormError('Elige una categoría.')
       return
     }
     const numeric = Number(amount)
     if (!Number.isFinite(numeric) || numeric <= 0) {
-      setFormError('Ingresá un monto mayor que cero.')
+      setFormError('Ingresa un monto mayor que cero.')
       return
     }
     setBusy(true)
@@ -127,7 +127,7 @@ export function Budgets() {
     if (!editing) return
     const numeric = Number(editAmount)
     if (!Number.isFinite(numeric) || numeric <= 0) {
-      setEditError('Ingresá un monto mayor que cero.')
+      setEditError('Ingresa un monto mayor que cero.')
       return
     }
     setBusy(true)
@@ -211,7 +211,7 @@ export function Budgets() {
           <label className="field">
             <span>Categoría</span>
             <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-              <option value="">Elegí una categoría</option>
+              <option value="">Elige una categoría</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}

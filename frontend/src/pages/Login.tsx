@@ -21,7 +21,7 @@ export function Login() {
     event.preventDefault()
     setError(null)
     if (!email.trim() || !password) {
-      setError('Ingresá tu correo y contraseña.')
+      setError('Ingresa tu correo y contraseña.')
       return
     }
     setBusy(true)
@@ -44,9 +44,9 @@ export function Login() {
           </span>
           Control Finanzas Fer
         </div>
-        <h1>Ingresá a tus finanzas</h1>
+        <h1>Ingresa a tus finanzas</h1>
         <p className="muted">
-          Registrá gastos, ingresos, pagos y tarjetas. Simple y en un solo lugar.
+          Registra gastos, ingresos, pagos y tarjetas. Simple y en un solo lugar.
         </p>
         <label className="field">
           <span>Correo</span>
