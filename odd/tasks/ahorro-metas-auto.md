@@ -18,7 +18,7 @@
 
 - T1 | S1, S2, S3, S4, S5 | inline | done | Backend: tipo `savings`, `MovementId` en meta, validaciones, SavingsService/TransactionService, migración `Phase3SavingsAutoLink`; tests 16/16 y migración verificada sobre DB legacy
 - T2 | S6, S7 | inline | done | Frontend: modal Ahorro sin cuenta y con meta, metas sin aportes manuales, Movimientos/MovementForm con tipo Ahorro; tests 10/10, build y lint OK
-- T3 | S7 | inline | pending | Deploy, verificación de datos productivos y documentación
+- T3 | S7 | inline | done | Imagen reconstruida y contenedor recreado (`healthy`); migración aplicada en producción; verificado por API y Playwright
 
 ## Log
 
