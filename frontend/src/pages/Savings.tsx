@@ -175,7 +175,7 @@ export function Savings() {
         <p className="muted">Cargando ahorro…</p>
       ) : data ? (
         <>
-          <div className="card savings-hero">
+          <section className="savings-hero">
             <div>
               <span className="muted">Saldo de ahorro</span>
               <strong className="savings-balance num">{formatMoney(data.balance)}</strong>
@@ -198,9 +198,9 @@ export function Savings() {
                 Salida
               </button>
             </div>
-          </div>
+          </section>
 
-          <div className="card">
+          <section className="ledger-panel">
             <div className="list-head">
               <h3>Movimientos de ahorro</h3>
               <span className="muted">
@@ -220,7 +220,7 @@ export function Savings() {
                         <div className="tx-main">
                           <div className="tx-title">Ajuste de ahorro</div>
                           <div className="tx-sub muted">
-                            {dateShort(movement.date)}
+                            <span className="num">{dateShort(movement.date)}</span>
                             {movement.note ? ` · ${movement.note}` : ''}
                           </div>
                         </div>
@@ -239,7 +239,7 @@ export function Savings() {
                       <div className="tx-main">
                         <div className="tx-title">{incoming ? 'Entrada' : 'Salida'}</div>
                         <div className="tx-sub muted">
-                          {dateShort(movement.date)}
+                          <span className="num">{dateShort(movement.date)}</span>
                           {counterpart ? ` · ${incoming ? 'desde' : 'hacia'} ${counterpart}` : ''}
                           {movement.note ? ` · ${movement.note}` : ''}
                         </div>
@@ -253,9 +253,9 @@ export function Savings() {
                 })}
               </ul>
             )}
-          </div>
+          </section>
 
-          <div className="card">
+          <section className="ledger-panel">
             <div className="section-head">
               <div>
                 <h3>Metas de ahorro</h3>
@@ -302,7 +302,7 @@ export function Savings() {
                         />
                       </div>
                       <div className="goal-foot">
-                        <span className={done ? 'positive' : 'muted'}>
+                        <span className={`num ${done ? 'positive' : 'muted'}`}>
                           {done ? 'Meta cumplida' : `Faltan ${formatMoney(goal.remaining)}`}
                           {goal.targetDate ? ` · para ${dateShort(goal.targetDate)}` : ''}
                         </span>
@@ -355,7 +355,7 @@ export function Savings() {
                 })}
               </div>
             )}
-          </div>
+          </section>
         </>
       ) : null}
 
@@ -671,7 +671,7 @@ function GoalHistoryModal({ goal, onClose }: { goal: SavingsGoal; onClose: () =>
                 <div className="tx-main">
                   <div className="tx-title">{incoming ? 'Aporte' : 'Retiro'}</div>
                   <div className="tx-sub muted">
-                    {dateShort(movement.date)}
+                    <span className="num">{dateShort(movement.date)}</span>
                     {movement.note ? ` · ${movement.note}` : ''}
                   </div>
                 </div>

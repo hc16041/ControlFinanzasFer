@@ -198,7 +198,7 @@ export function Settings() {
                     <span className="badge">{ACCOUNT_TYPE_LABELS[account.type]}</span>
                     {account.isArchived && <span className="badge muted-badge">Archivada</span>}
                   </div>
-                  <div className="settings-sub muted">
+                  <div className="settings-sub muted num">
                     {account.type === 'card' ? (
                       <>
                         Deuda: {formatMoney(account.debt ?? 0)} · Límite:{' '}

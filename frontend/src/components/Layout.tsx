@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { useTheme } from '../theme'
 
@@ -16,6 +17,23 @@ export function Layout() {
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
+  const location = useLocation()
+  const navRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const centerActive = () => {
+      const nav = navRef.current
+      const active = nav?.querySelector<HTMLElement>('.nav-link.active')
+      if (!nav || !active) return
+      const left = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+      if (typeof nav.scrollTo === 'function') {
+        nav.scrollTo({ left: Math.max(0, left), behavior: 'auto' })
+      }
+    }
+    centerActive()
+    window.addEventListener('resize', centerActive)
+    return () => window.removeEventListener('resize', centerActive)
+  }, [location.pathname])
 
   async function handleLogout() {
     await logout()
@@ -48,7 +66,7 @@ export function Layout() {
               </button>
             </div>
           </div>
-          <nav className="main-nav" aria-label="Secciones">
+          <nav className="main-nav" aria-label="Secciones" ref={navRef}>
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}

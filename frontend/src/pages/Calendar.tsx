@@ -246,16 +246,16 @@ export function Calendar() {
         <p className="page-sub">Próximos 13 meses · gastos fijos, deudas y tarjetas</p>
         <div className="kpis">
           <div className="kpi hot">
-            <b>{nextPayment?.dateLabel ?? '—'}</b>
-            <span>{nextPayment?.label ?? 'próximo pago'}</span>
+            <b className="num">{nextPayment?.dateLabel ?? '—'}</b>
+            <span className="num">{nextPayment?.label ?? 'próximo pago'}</span>
           </div>
           <div className="kpi">
-            <b>{formatMoney(nextSevenDaysTotal)}</b>
+            <b className="num">{formatMoney(nextSevenDaysTotal)}</b>
             <span>a pagar en los próximos 7 días</span>
           </div>
           <div className="kpi">
-            <b>{formatMoney(data?.monthlyCommitment ?? 0)}</b>
-            <span>
+            <b className="num">{formatMoney(data?.monthlyCommitment ?? 0)}</b>
+            <span className="num">
               compromiso mensual ({formatMoney(data?.fixedTotal ?? 0)} fijos + {formatMoney(data?.debtTotal ?? 0)} deudas)
             </span>
           </div>
@@ -382,15 +382,15 @@ export function Calendar() {
 
               <div className="cal-totals">
                 <div>
-                  <b>{formatMoney(fixedTotal)}</b>
+                  <b className="num">{formatMoney(fixedTotal)}</b>
                   <span>gastos fijos</span>
                 </div>
                 <div>
-                  <b>{formatMoney(debtTotal)}</b>
+                  <b className="num">{formatMoney(debtTotal)}</b>
                   <span>cuotas de deudas</span>
                 </div>
                 <div>
-                  <b className="negative">{formatMoney(monthTotal)}</b>
+                  <b className="negative num">{formatMoney(monthTotal)}</b>
                   <span>total del mes</span>
                 </div>
               </div>
@@ -449,7 +449,7 @@ export function Calendar() {
                     ))
                   )}
                 </div>
-                <div className="muted small">
+                <div className="muted small num">
                   {upcoming.length} evento{upcoming.length === 1 ? '' : 's'}
                   {upcomingTotal ? ` · ${formatMoney(upcomingTotal)}` : ''}
                 </div>
@@ -457,63 +457,68 @@ export function Calendar() {
             </aside>
           </div>
 
-          <p className="cal-note muted">
+          <p className="cal-note muted num">
             Gasolina (100 US$) se reparte en 3 cargas los días 9, 20 y 25; el aporte a tu madre (200 US$: 100 el
             15 y 100 el 30) en dos partes el 15 y el 30; la comida (50 US$) entre los martes y jueves del mes. En
             febrero, lo del día 30 cae el último día del mes. Las tarjetas muestran fecha sin monto porque depende
             del estado de cuenta.
           </p>
 
-          <div className="card">
-            <div className="section-head">
-              <div>
-                <h3>Reglas recurrentes</h3>
-                <p className="muted">
+          <details className="ledger-panel rules-panel">
+            <summary className="rules-summary">
+              <h3>Reglas recurrentes</h3>
+              <span className="muted">
+                {sortedRules.length} reglas · gastos fijos y cuotas
+              </span>
+            </summary>
+            <div className="rules-body">
+              <div className="list-head">
+                <p className="muted small">
                   Gastos fijos y cuotas que generan el calendario. Las tarjetas salen de tus cuentas.
                 </p>
+                <button type="button" onClick={() => setRuleModal({ mode: 'create' })}>
+                  Nueva regla
+                </button>
               </div>
-              <button type="button" onClick={() => setRuleModal({ mode: 'create' })}>
-                Nueva regla
-              </button>
+              {sortedRules.length === 0 ? (
+                <p className="empty">No hay reglas recurrentes. Crea una para verla en el calendario.</p>
+              ) : (
+                <ul className="settings-list">
+                  {sortedRules.map((rule) => (
+                    <li key={rule.id} className={`settings-row${rule.isArchived ? ' archived' : ''}`}>
+                      <div className="settings-main">
+                        <div className="settings-title">
+                          <strong>{rule.name}</strong>
+                          <span className="badge">{rule.kind === 'debt' ? 'Cuota de deuda' : 'Gasto fijo'}</span>
+                          {rule.isArchived && <span className="badge muted-badge">Archivada</span>}
+                        </div>
+                        <div className="settings-sub muted num">
+                          {formatMoney(rule.amount)} · {ruleScheduleLabel(rule)} · {rule.categoryName}
+                          {rule.accountName ? ` · ${rule.accountName}` : ''}
+                        </div>
+                      </div>
+                      <div className="tx-actions">
+                        <button
+                          type="button"
+                          className="secondary small"
+                          onClick={() => setRuleModal({ mode: 'edit', rule })}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary small"
+                          onClick={() => void toggleRuleArchived(rule)}
+                        >
+                          {rule.isArchived ? 'Reactivar' : 'Archivar'}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-            {sortedRules.length === 0 ? (
-              <p className="empty">No hay reglas recurrentes. Crea una para verla en el calendario.</p>
-            ) : (
-              <ul className="settings-list">
-                {sortedRules.map((rule) => (
-                  <li key={rule.id} className={`settings-row${rule.isArchived ? ' archived' : ''}`}>
-                    <div className="settings-main">
-                      <div className="settings-title">
-                        <strong>{rule.name}</strong>
-                        <span className="badge">{rule.kind === 'debt' ? 'Cuota de deuda' : 'Gasto fijo'}</span>
-                        {rule.isArchived && <span className="badge muted-badge">Archivada</span>}
-                      </div>
-                      <div className="settings-sub muted">
-                        {formatMoney(rule.amount)} · {ruleScheduleLabel(rule)} · {rule.categoryName}
-                        {rule.accountName ? ` · ${rule.accountName}` : ''}
-                      </div>
-                    </div>
-                    <div className="tx-actions">
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => setRuleModal({ mode: 'edit', rule })}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => void toggleRuleArchived(rule)}
-                      >
-                        {rule.isArchived ? 'Reactivar' : 'Archivar'}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          </details>
         </>
       )}
 
@@ -565,8 +570,8 @@ function EventItem({
   return (
     <div className="cal-item">
       <div className="cal-item-date">
-        <b>{date.getDate()}</b>
-        <span>
+        <b className="num">{date.getDate()}</b>
+        <span className="num">
           {WEEKDAY_SHORT[date.getDay()]}
           {showWhen ? ` ${MONTH_SHORT[date.getMonth()]}` : ''}
         </span>
@@ -578,14 +583,14 @@ function EventItem({
           {event.paid && <span className="badge">Pagado</span>}
         </div>
         <div className="cal-item-sub muted">{event.detail}</div>
-        {showWhen && <div className="cal-item-when">{when}</div>}
+        {showWhen && <div className="cal-item-when num">{when}</div>}
         {canPay && (
           <button type="button" className="secondary small cal-pay-btn" onClick={() => onPay?.(event)}>
             Registrar pago
           </button>
         )}
       </div>
-      <div className="cal-item-amount">{event.amount !== null ? formatMoney(event.amount) : ''}</div>
+      <div className="cal-item-amount num">{event.amount !== null ? formatMoney(event.amount) : ''}</div>
     </div>
   )
 }

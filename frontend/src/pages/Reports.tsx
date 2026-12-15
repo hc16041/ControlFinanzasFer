@@ -102,7 +102,7 @@ export function Reports() {
         <p className="muted">Cargando reportes…</p>
       ) : summary ? (
         <>
-          <div className="metrics">
+          <div className="metrics metrics-four">
             <div className="metric">
               <span>Gastos del mes</span>
               <strong className="num negative">{formatMoney(summary.totalExpenses)}</strong>
@@ -154,10 +154,11 @@ export function Reports() {
                   <tbody>
                     {summary.categories.map((category) => (
                       <tr key={category.categoryId}>
-                        <td>{category.categoryName}</td>
-                        <td className="num-col num">{formatMoney(category.amount)}</td>
-                        <td className="num-col num muted">{formatMoney(category.previousAmount)}</td>
+                        <td data-label="Categoría">{category.categoryName}</td>
+                        <td className="num-col num" data-label="Este mes">{formatMoney(category.amount)}</td>
+                        <td className="num-col num muted" data-label="Mes anterior">{formatMoney(category.previousAmount)}</td>
                         <td
+                          data-label="Variación"
                           className={`num-col num ${
                             category.variation > 0
                               ? 'negative'
@@ -256,20 +257,21 @@ export function Reports() {
                   <tbody>
                     {cards.items.map((card) => (
                       <tr key={card.accountId}>
-                        <td>{card.name}</td>
-                        <td className="num-col num negative">{formatMoney(card.debt)}</td>
-                        <td className="num-col num">
+                        <td data-label="Tarjeta">{card.name}</td>
+                        <td className="num-col num negative" data-label="Deuda actual">{formatMoney(card.debt)}</td>
+                        <td className="num-col num" data-label="Límite">
                           {card.creditLimit === null ? 'Sin límite' : formatMoney(card.creditLimit)}
                         </td>
                         <td
+                          data-label="Disponible"
                           className={`num-col num ${
                             card.availableCredit !== null && card.availableCredit < 0 ? 'negative' : ''
                           }`}
                         >
                           {card.availableCredit === null ? '—' : formatMoney(card.availableCredit)}
                         </td>
-                        <td className="num-col num">{formatMoney(card.charges)}</td>
-                        <td className="num-col num positive">{formatMoney(card.payments)}</td>
+                        <td className="num-col num" data-label="Gastos del mes">{formatMoney(card.charges)}</td>
+                        <td className="num-col num positive" data-label="Pagos del mes">{formatMoney(card.payments)}</td>
                       </tr>
                     ))}
                   </tbody>

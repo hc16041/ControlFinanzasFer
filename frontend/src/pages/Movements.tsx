@@ -123,12 +123,15 @@ export function Movements() {
         <MonthNav month={month} onChange={setMonth} />
       </div>
 
-      <div className="card">
-        <h3>Nuevo movimiento</h3>
+      <section className="entry-panel" aria-label="Nuevo movimiento">
+        <div className="entry-head">
+          <h3>Nuevo movimiento</h3>
+          <span className="muted small">Captura rápida</span>
+        </div>
         <MovementForm accounts={accounts} categories={categories} onSaved={handleSaved} />
-      </div>
+      </section>
 
-      <div className="metrics">
+      <div className="metrics metrics-three">
         <div className="metric">
           <span>Gastos del mes</span>
           <strong className="num negative">{formatMoney(data?.totalExpenses ?? 0)}</strong>
@@ -145,7 +148,7 @@ export function Movements() {
         </div>
       </div>
 
-      <div className="card">
+      <section className="ledger-panel">
         <div className="list-head">
           <h3>Movimientos de {formatMonth(month)}</h3>
           {data && (
@@ -230,7 +233,7 @@ export function Movements() {
                       <span className="muted small">· {TRANSACTION_TYPE_LABELS[transaction.type]}</span>
                     </div>
                     <div className="tx-sub muted">
-                      {dateShort(transaction.date)}
+                      <span className="num">{dateShort(transaction.date)}</span>
                       {transactionSubtitle(transaction) ? ` · ${transactionSubtitle(transaction)}` : ''}
                     </div>
                   </div>
@@ -262,7 +265,7 @@ export function Movements() {
             })}
           </ul>
         ) : null}
-      </div>
+      </section>
 
       {editing && (
         <Modal title="Editar movimiento" onClose={() => setEditing(null)}>

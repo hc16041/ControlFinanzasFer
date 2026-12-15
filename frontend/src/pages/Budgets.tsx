@@ -172,7 +172,7 @@ export function Budgets() {
         </div>
       </div>
 
-      <div className="metrics">
+      <div className="metrics metrics-three">
         <div className="metric">
           <span>Presupuestado</span>
           <strong className="num">{formatMoney(data?.totalBudgeted ?? 0)}</strong>
@@ -190,7 +190,7 @@ export function Budgets() {
       </div>
 
       {(exceeded.length > 0 || nearLimit.length > 0) && (
-        <div className="card alert-card" role="status">
+        <div className="alert-line" role="status">
           {exceeded.length > 0 && (
             <p>
               <strong className="negative">Excedidas:</strong> {exceeded.map((item) => item.categoryName).join(', ')}
@@ -205,7 +205,7 @@ export function Budgets() {
         </div>
       )}
 
-      <div className="card">
+      <section className="budget-entry" aria-label="Agregar o actualizar presupuesto">
         <h3>Agregar o actualizar presupuesto</h3>
         <form className="form-grid" onSubmit={submit} noValidate>
           <label className="field">
@@ -247,9 +247,9 @@ export function Budgets() {
             {formError}
           </p>
         )}
-      </div>
+      </section>
 
-      <div className="card">
+      <section className="ledger-panel">
         <div className="list-head">
           <h3>Presupuestos de {formatMonth(month)}</h3>
         </div>
@@ -275,7 +275,7 @@ export function Budgets() {
                 <li key={item.id} className="budget-row">
                   <div className="budget-top">
                     <strong>{item.categoryName}</strong>
-                    <span className="muted">
+                    <span className="muted num">
                       {formatMoney(item.spent)} de {formatMoney(item.amount)}
                     </span>
                   </div>
@@ -286,7 +286,7 @@ export function Budgets() {
                     />
                   </div>
                   <div className="budget-bottom">
-                    <span className={over ? 'negative' : 'muted'}>
+                    <span className={over ? 'negative num' : 'muted num'}>
                       {over
                         ? `Excedido por ${formatMoney(Math.abs(item.remaining))}`
                         : `Quedan ${formatMoney(item.remaining)}`}
@@ -309,7 +309,7 @@ export function Budgets() {
             })}
           </ul>
         )}
-      </div>
+      </section>
 
       {editing && (
         <Modal title={`Monto para ${editing.categoryName}`} onClose={() => setEditing(null)}>

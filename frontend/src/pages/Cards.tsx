@@ -99,6 +99,11 @@ export function Cards() {
     void result
   }
 
+  const selectedUtilization =
+    selectedCard && selectedCard.creditLimit && selectedCard.creditLimit > 0
+      ? Math.min(1, Math.max(0, (selectedCard.debt ?? 0) / selectedCard.creditLimit))
+      : null
+
   return (
     <section>
       <div className="page-head">
@@ -130,48 +135,57 @@ export function Cards() {
           </Link>
         </div>
       ) : (
-        <>
-          <div className="card-grid">
+        <div className="cards-layout">
+          <aside className="cards-index" aria-label="Tarjetas activas">
+            <div className="cards-index-head">
+              <span className="eyebrow">Seleccionar tarjeta</span>
+              <span className="muted small">{cards.length} activas</span>
+            </div>
             {cards.map((card) => {
               const active = selectedCard?.id === card.id
+              const utilization =
+                card.creditLimit && card.creditLimit > 0
+                  ? Math.min(1, Math.max(0, (card.debt ?? 0) / card.creditLimit))
+                  : null
               return (
                 <button
                   key={card.id}
                   type="button"
-                  className={`card-tile${active ? ' active' : ''}`}
+                  className={`card-row${active ? ' active' : ''}`}
                   aria-pressed={active}
                   onClick={() => setSelectedId(card.id)}
                 >
-                  <div className="card-tile-head">
+                  <div className="card-row-top">
                     <strong>{card.name}</strong>
-                    <span className="badge">Tarjeta</span>
-                  </div>
-                  <div className="card-tile-debt">
-                    <span className="muted">Deuda</span>
-                    <strong className="num">{formatMoney(card.debt ?? 0)}</strong>
+                    <span className="num card-row-debt">{formatMoney(card.debt ?? 0)}</span>
                   </div>
                   {(card.balance ?? 0) > 0 && (
-                    <div className="positive small">A favor: {formatMoney(card.balance)}</div>
+                    <span className="positive small num">A favor: {formatMoney(card.balance)}</span>
                   )}
-                  <div className="card-tile-meta">
+                  {utilization !== null && (
+                    <div className={`utilization-bar${utilization >= 0.8 ? ' high' : ''}`} aria-hidden="true">
+                      <span style={{ width: `${utilization * 100}%` }} />
+                    </div>
+                  )}
+                  <div className="card-row-meta">
                     <span>
-                      Disponible:{' '}
-                      {card.availableCredit === null ? 'Sin límite' : formatMoney(card.availableCredit)}
+                      Corte <span className="num">{card.nextCutoffDate ? dateShort(card.nextCutoffDate) : '—'}</span> ·
+                      Pago <span className="num">{card.nextDueDate ? dateShort(card.nextDueDate) : '—'}</span>
                     </span>
-                    <span>
-                      Corte: {card.nextCutoffDate ? dateShort(card.nextCutoffDate) : '—'} · Pago:{' '}
-                      {card.nextDueDate ? dateShort(card.nextDueDate) : '—'}
+                    <span className="num">
+                      Disponible: {card.availableCredit === null ? 'Sin límite' : formatMoney(card.availableCredit)}
                     </span>
                   </div>
                 </button>
               )
             })}
-          </div>
+          </aside>
 
           {selectedCard && (
-            <div className="card card-detail">
-              <div className="section-head">
-                <div>
+            <article className="card-detail">
+              <header className="detail-head">
+                <div className="detail-title">
+                  <span className="eyebrow">Estado de cuenta</span>
                   <h3>{selectedCard.name}</h3>
                   <p className="muted">
                     {selectedCard.cutoffDay
@@ -181,7 +195,7 @@ export function Cards() {
                     {selectedCard.dueDay ? `Pago día ${selectedCard.dueDay}` : 'Sin día de pago configurado'}
                   </p>
                 </div>
-                <div className="actions wrap">
+                <div className="detail-actions">
                   <button
                     type="button"
                     onClick={() => setModal({ kind: 'expense', card: selectedCard })}
@@ -203,41 +217,67 @@ export function Cards() {
                     Ajustar saldo
                   </button>
                 </div>
-              </div>
+              </header>
 
-              <div className="metrics">
-                <div className="metric">
-                  <span>Deuda actual</span>
-                  <strong className="num negative">{formatMoney(selectedCard.debt ?? 0)}</strong>
+              <div className="statement-summary">
+                <div className="balance-figure">
+                  <span className="label">Deuda actual</span>
+                  <strong className="num">{formatMoney(selectedCard.debt ?? 0)}</strong>
+                  {(selectedCard.balance ?? 0) > 0 && (
+                    <span className="positive small num">A favor: {formatMoney(selectedCard.balance)}</span>
+                  )}
+                  {selectedUtilization !== null && (
+                    <div className="utilization">
+                      <div className="utilization-head">
+                        <span className="muted small">Utilización del límite</span>
+                        <span className="num small">{Math.round(selectedUtilization * 100)}%</span>
+                      </div>
+                      <div
+                        className={`utilization-bar${selectedUtilization >= 0.8 ? ' high' : ''}`}
+                        aria-hidden="true"
+                      >
+                        <span style={{ width: `${selectedUtilization * 100}%` }} />
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div className="metric">
-                  <span>Límite</span>
-                  <strong className="num">
-                    {selectedCard.creditLimit === null ? 'Sin límite' : formatMoney(selectedCard.creditLimit)}
-                  </strong>
-                </div>
-                <div className="metric">
-                  <span>Disponible</span>
-                  <strong className={`num ${(selectedCard.availableCredit ?? 0) < 0 ? 'negative' : 'positive'}`}>
-                    {selectedCard.availableCredit === null ? 'Sin límite' : formatMoney(selectedCard.availableCredit)}
-                  </strong>
-                </div>
-                <div className="metric">
-                  <span>Próximo corte</span>
-                  <strong className="num">
-                    {selectedCard.nextCutoffDate ? dateShort(selectedCard.nextCutoffDate) : '—'}
-                  </strong>
-                </div>
-                <div className="metric">
-                  <span>Próximo pago</span>
-                  <strong className="num">
-                    {selectedCard.nextDueDate ? dateShort(selectedCard.nextDueDate) : '—'}
-                  </strong>
-                </div>
+                <dl className="statement-meta">
+                  <div>
+                    <dt>Límite</dt>
+                    <dd className="num">
+                      {selectedCard.creditLimit === null ? 'Sin límite' : formatMoney(selectedCard.creditLimit)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Disponible</dt>
+                    <dd className={`num ${(selectedCard.availableCredit ?? 0) < 0 ? 'negative' : 'positive'}`}>
+                      {selectedCard.availableCredit === null
+                        ? 'Sin límite'
+                        : formatMoney(selectedCard.availableCredit)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Próximo corte</dt>
+                    <dd className="num">
+                      {selectedCard.nextCutoffDate ? dateShort(selectedCard.nextCutoffDate) : '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Próximo pago</dt>
+                    <dd className="num">
+                      {selectedCard.nextDueDate ? dateShort(selectedCard.nextDueDate) : '—'}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
               <div className="list-head">
                 <h3>Movimientos de la tarjeta</h3>
+                {movements && (
+                  <span className="muted small">
+                    {movements.length} movimiento{movements.length === 1 ? '' : 's'}
+                  </span>
+                )}
               </div>
               {movementsLoading && !movements ? (
                 <p className="muted">Cargando movimientos…</p>
@@ -256,7 +296,7 @@ export function Cards() {
                             <span className="muted small">· {TRANSACTION_TYPE_LABELS[transaction.type]}</span>
                           </div>
                           <div className="tx-sub muted">
-                            {dateShort(transaction.date)}
+                            <span className="num">{dateShort(transaction.date)}</span>
                             {transactionSubtitle(transaction) ? ` · ${transactionSubtitle(transaction)}` : ''}
                           </div>
                         </div>
@@ -275,9 +315,9 @@ export function Cards() {
                   })}
                 </ul>
               )}
-            </div>
+            </article>
           )}
-        </>
+        </div>
       )}
 
       {modal && (
