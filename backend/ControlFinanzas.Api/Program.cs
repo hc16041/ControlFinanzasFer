@@ -3,8 +3,11 @@ using System.Threading.RateLimiting;
 using ControlFinanzas.Api.Api.Endpoints;
 using ControlFinanzas.Api.Application.Accounts;
 using ControlFinanzas.Api.Application.Budgets;
+using ControlFinanzas.Api.Application.Calendar;
 using ControlFinanzas.Api.Application.Categories;
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Goals;
+using ControlFinanzas.Api.Application.Reports;
 using ControlFinanzas.Api.Application.Savings;
 using ControlFinanzas.Api.Application.Transactions;
 using ControlFinanzas.Api.Infrastructure.Persistence;
@@ -37,6 +40,10 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<BudgetService>();
 builder.Services.AddScoped<SavingsService>();
+builder.Services.AddScoped<RecurringRuleService>();
+builder.Services.AddScoped<CalendarService>();
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<SavingsGoalService>();
 
 builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
 {
@@ -172,6 +179,9 @@ app.MapCategoryEndpoints();
 app.MapTransactionEndpoints();
 app.MapBudgetEndpoints();
 app.MapSavingsEndpoints();
+app.MapCalendarEndpoints();
+app.MapReportEndpoints();
+app.MapGoalEndpoints();
 
 app.MapFallback(async context =>
 {

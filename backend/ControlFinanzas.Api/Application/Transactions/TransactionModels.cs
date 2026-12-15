@@ -15,6 +15,8 @@ public sealed record TransactionDto(
     Guid? CategoryId,
     string? CategoryName,
     string? Note,
+    Guid? RecurringRuleId,
+    DateOnly? OccurrenceDate,
     DateTimeOffset CreatedAt);
 
 public sealed record TransactionRequest(
@@ -45,5 +47,7 @@ public static class TransactionMapper
         movement.CategoryId,
         movement.Category?.Name,
         movement.Note,
+        movement.RecurringRuleId,
+        movement.OccurrenceDate,
         movement.CreatedAtUtc);
 }

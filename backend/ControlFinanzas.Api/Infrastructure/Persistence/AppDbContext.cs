@@ -9,6 +9,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Movement> Movements => Set<Movement>();
     public DbSet<Budget> Budgets => Set<Budget>();
+    public DbSet<RecurringRule> RecurringRules => Set<RecurringRule>();
+    public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
+    public DbSet<SavingsGoalMovement> SavingsGoalMovements => Set<SavingsGoalMovement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,6 +58,52 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(item => item.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(item => item.RecurringRuleId);
+            entity.HasOne(item => item.RecurringRule)
+                .WithMany()
+                .HasForeignKey(item => item.RecurringRuleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RecurringRule>(entity =>
+        {
+            entity.ToTable("recurring_rules");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(item => item.Amount).HasPrecision(12, 2);
+            entity.Property(item => item.DaysCsv).HasMaxLength(120);
+            entity.Property(item => item.WeekdaysCsv).HasMaxLength(40);
+            entity.HasOne(item => item.Category)
+                .WithMany()
+                .HasForeignKey(item => item.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.Account)
+                .WithMany()
+                .HasForeignKey(item => item.AccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SavingsGoal>(entity =>
+        {
+            entity.ToTable("savings_goals");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.TargetAmount).HasPrecision(12, 2);
+        });
+
+        modelBuilder.Entity<SavingsGoalMovement>(entity =>
+        {
+            entity.ToTable("savings_goal_movements");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
+            entity.Property(item => item.Amount).HasPrecision(12, 2);
+            entity.Property(item => item.Note).HasMaxLength(500);
+            entity.HasIndex(item => item.GoalId);
+            entity.HasOne(item => item.Goal)
+                .WithMany(goal => goal.Movements)
+                .HasForeignKey(item => item.GoalId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Budget>(entity =>

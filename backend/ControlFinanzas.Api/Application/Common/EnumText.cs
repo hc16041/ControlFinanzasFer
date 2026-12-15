@@ -20,6 +20,20 @@ public static class EnumText
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 
+    public static string ToApi(RecurringRuleKind value) => value switch
+    {
+        RecurringRuleKind.Expense => "expense",
+        RecurringRuleKind.Debt => "debt",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToApi(SavingsGoalMovementType value) => value switch
+    {
+        SavingsGoalMovementType.Contribution => "contribution",
+        SavingsGoalMovementType.Withdrawal => "withdrawal",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
     public static string ToApi(TransactionType value) => value switch
     {
         TransactionType.Expense => "expense",
@@ -43,6 +57,13 @@ public static class EnumText
         "expense" => CategoryKind.Expense,
         "income" => CategoryKind.Income,
         _ => throw AppException.BadRequest("INVALID_CATEGORY_KIND", "Tipo de categoría inválido.")
+    };
+
+    public static RecurringRuleKind ParseRecurringRuleKind(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "expense" => RecurringRuleKind.Expense,
+        "debt" => RecurringRuleKind.Debt,
+        _ => throw AppException.BadRequest("INVALID_RULE_KIND", "Tipo de regla inválido.")
     };
 
     public static TransactionType ParseTransactionType(string? value) => value?.Trim().ToLowerInvariant() switch

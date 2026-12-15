@@ -147,6 +147,12 @@ namespace ControlFinanzas.Api.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("OccurrenceDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RecurringRuleId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("ToAccountId")
                         .HasColumnType("TEXT");
 
@@ -166,9 +172,130 @@ namespace ControlFinanzas.Api.Migrations
 
                     b.HasIndex("FromAccountId");
 
+                    b.HasIndex("RecurringRuleId");
+
                     b.HasIndex("ToAccountId");
 
                     b.ToTable("transactions", (string)null);
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.RecurringRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DaysCsv")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WeekdaysCsv")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("recurring_rules", (string)null);
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.SavingsGoal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("TargetAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("savings_goals", (string)null);
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.SavingsGoalMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("GoalId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoalId");
+
+                    b.ToTable("savings_goal_movements", (string)null);
                 });
 
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.Budget", b =>
@@ -194,6 +321,11 @@ namespace ControlFinanzas.Api.Migrations
                         .HasForeignKey("FromAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.RecurringRule", "RecurringRule")
+                        .WithMany()
+                        .HasForeignKey("RecurringRuleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ControlFinanzas.Api.Domain.Entities.Account", "ToAccount")
                         .WithMany()
                         .HasForeignKey("ToAccountId")
@@ -203,7 +335,43 @@ namespace ControlFinanzas.Api.Migrations
 
                     b.Navigation("FromAccount");
 
+                    b.Navigation("RecurringRule");
+
                     b.Navigation("ToAccount");
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.RecurringRule", b =>
+                {
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+
+                    b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.SavingsGoalMovement", b =>
+                {
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.SavingsGoal", "Goal")
+                        .WithMany("Movements")
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Goal");
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.SavingsGoal", b =>
+                {
+                    b.Navigation("Movements");
                 });
 #pragma warning restore 612, 618
         }

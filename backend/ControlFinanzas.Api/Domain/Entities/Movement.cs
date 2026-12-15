@@ -10,6 +10,8 @@ public sealed class Movement
     public Guid? FromAccountId { get; set; }
     public Guid? ToAccountId { get; set; }
     public Guid? CategoryId { get; set; }
+    public Guid? RecurringRuleId { get; set; }
+    public DateOnly? OccurrenceDate { get; set; }
     public string? Note { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }
@@ -17,4 +19,5 @@ public sealed class Movement
     public Account? FromAccount { get; set; }
     public Account? ToAccount { get; set; }
     public Category? Category { get; set; }
+    public RecurringRule? RecurringRule { get; set; }
 }
