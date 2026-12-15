@@ -21,10 +21,10 @@
 
 ## Tasks
 
-- T1 | S1, S2, S3 | inline | pending | Theme default/tokens, fonts, Layout nav fix, global CSS rewrite
-- T2 | S4, S5, S6 | inline | pending | Movimientos, Tarjetas, Calendario markup/CSS restyle
-- T3 | S7, S8, S9, S10, S11 | inline | pending | Presupuesto, Ahorro, Configuración, Reportes, Login restyle
-- T4 | S12 | inline | pending | Tests/build, local after screenshots, comparison audit, redeploy, live verification
+- T1 | S1, S2, S3 | inline | done | `0745d95` (tokens claros/oscuros, fuentes, `theme.ts`, `Layout` nav centrada, `styles.css` reescrito)
+- T2 | S4, S5, S6 | inline | done | `0745d95` (Movimientos, Tarjetas maestro-detalle, Calendario con reglas colapsables)
+- T3 | S7, S8, S9, S10, S11 | inline | done | `0745d95` (Presupuesto, Ahorro, Configuración, Reportes responsive, Login)
+- T4 | S12 | inline | done | `0745d95` + docs (tests/build, capturas `after/`, auditoría comparativa, redeploy y verificación en vivo)
 
 ## Log
 
@@ -37,3 +37,10 @@ rediseña entonces, con todo lo que me indicas por cambiar, prioriza como indica
 - Se aplican primero los cambios transversales (tokens, tipografía, nav, month-nav, touch targets) y luego el orden de prioridad de la auditoría: Movimientos → Tarjetas → Calendario → Presupuesto → Ahorro → Configuración → Reportes → Login.
 - Tema claro por defecto (papel cálido + tinta grafito + acento petróleo); tema oscuro en grafito cálido con la misma semántica.
 - La auditoría posterior se hace localmente con el mismo dataset de muestra que la línea base; el despliegue se verifica en vivo por HTTPS.
+
+### L3 — Verificación (2026-12-15)
+
+- Rediseño aplicado en `frontend`: tokens claros por defecto + `:root.dark`, Source Serif 4 + IBM Plex Sans, `tabular-nums` en todas las rutas, sin degradados, nav móvil con pestaña activa visible, `.month-nav` horizontal, controles >= 36 px, `12px` mínimo tipográfico.
+- Backend 14/14 tests; frontend 8/8 tests; build OK; lint exit 0. Smoke Playwright de interacciones clave OK.
+- Auditoría comparativa completa en `docs/auditoria-visual-antes-despues.md`; capturas base en `.audit-screenshots/` y posteriores en `.audit-screenshots/after/` (incluye `live-*` y tema oscuro).
+- Redespliegue: imagen `control-finanzas-fer:local` reconstruida y contenedor recreado (`healthy`); HTTPS `200`, `/health/ready` OK, assets nuevos servidos, login `200`; capturas en vivo guardadas. Otros contenedores del VPS intactos.
