@@ -36,12 +36,12 @@ Aplicación personal de finanzas para llevar el registro de gastos, ingresos, pa
 - Respaldo de SQLite documentado y script.
 - Pruebas automáticas de backend y frontend.
 
-### Fase 2 (después, no implementar ahora)
+### Fase 2 (implementada — ver [`SPEC-FASE2.md`](SPEC-FASE2.md))
 
 - Calendario conectado a reglas recurrentes en la base (`recurring_rules`) y acción "registrar pago" que cree el movimiento.
-- Reportes (gasto por categoría, evolución, etc.).
+- Reportes (gasto por categoría, evolución, tarjetas).
 - Metas de ahorro.
-- Presupuestos por plantilla, presupuesto anual, etc.
+- Diferido: presupuesto por plantilla automático, presupuesto anual y recordatorios.
 
 ### Fuera de alcance (no hacer)
 

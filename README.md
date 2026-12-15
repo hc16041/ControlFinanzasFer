@@ -4,7 +4,7 @@ Aplicación personal, simple y de un solo dueño para registrar gastos, ingresos
 
 Es un proyecto independiente de `finanzas-personales-sv`: no comparte base, código ni despliegue con la app anterior.
 
-La especificación completa está en [`docs/SPEC.md`](docs/SPEC.md). El avance de la Fase 1 está en [`odd/tasks/fase1-control-finanzas.md`](odd/tasks/fase1-control-finanzas.md).
+La especificación completa está en [`docs/SPEC.md`](docs/SPEC.md) y la Fase 2 en [`docs/SPEC-FASE2.md`](docs/SPEC-FASE2.md). El avance está en [`odd/tasks/fase1-control-finanzas.md`](odd/tasks/fase1-control-finanzas.md) y [`odd/tasks/fase2-control-finanzas.md`](odd/tasks/fase2-control-finanzas.md).
 
 ## Qué incluye la Fase 1
 
@@ -14,12 +14,14 @@ La especificación completa está en [`docs/SPEC.md`](docs/SPEC.md). El avance d
 - **Presupuesto**: monto mensual por categoría contra gasto real; copiar del mes anterior sin pisar lo existente; avisos al 80 % y 100 %.
 - **Tarjetas**: deuda, límite, crédito disponible, próximo corte y pago, consumos, registrar gasto y pagar tarjeta (transferencia).
 - **Ahorro**: cuenta única "Ahorro" con entradas y salidas simples (transferencias desde/hacia efectivo o banco). No afecta el presupuesto.
-- **Calendario**: puerto funcional del `Calendario de pagos.html` (próximos 13 meses, gastos fijos, deudas, tarjetas desde las cuentas configuradas, KPIs y totales calculados).
+- **Metas de ahorro**: nombre, monto objetivo y fecha opcional; aportes y retiros con historial, progreso y restante. Es seguimiento de asignación y no mueve el saldo de la cuenta Ahorro.
+- **Calendario**: reglas recurrentes editables en base (gastos fijos y cuotas de deudas) + tarjetas desde las cuentas; próximos 13 meses, KPIs y totales calculados; botón **Registrar pago** crea el gasto vinculado y marca la ocurrencia como pagada (no se puede pagar dos veces; si se elimina el movimiento vuelve a quedar pendiente). Seed inicial con los datos actuales del calendario (fijos 575 + deudas 647,87 = 1.222,87 US$).
+- **Reportes**: resumen del mes con gasto por categoría vs. mes anterior (exportable a CSV), evolución de ingresos y gastos de 12 meses y resumen de tarjetas (deuda, límite, disponible, gastos y pagos del mes).
 - **Configuración**: cuentas, tarjetas, categorías y ajuste de saldo.
-- Datos iniciales: categorías por defecto, "Ahorro" y las 7 tarjetas del calendario actual.
+- Datos iniciales: categorías por defecto, "Ahorro", las 7 tarjetas del calendario actual y las 16 reglas recurrentes iniciales.
 - Tema día/noche, diseño responsive y textos/errores en español.
 
-Queda para Fase 2: calendario conectado a reglas recurrentes en base, reportes y metas de ahorro. No incluye motor de payoff, puentes, fondeo, multi-moneda ni sincronización bancaria.
+La Fase 2 está detallada en [`docs/SPEC-FASE2.md`](docs/SPEC-FASE2.md). Queda diferido: presupuesto por plantilla automático, resumen anual y recordatorios. No incluye motor de payoff, puentes, fondeo, multi-moneda ni sincronización bancaria.
 
 ## Estructura
 

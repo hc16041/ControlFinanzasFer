@@ -1,0 +1,162 @@
+# Control Finanzas Fer — Especificación Fase 2
+
+Continúa la Fase 1 (`docs/SPEC.md`) sin romper sus reglas: un solo libro de movimientos, saldos derivados, presupuesto por categoría, tarjetas y ahorro simple.
+
+## 1. Alcance
+
+### 2A. Calendario conectado a la base (reglas recurrentes + registrar pago)
+
+- Tabla `recurring_rules` editable desde la UI; se eliminan los datos hardcodeados del frontend.
+- El calendario se genera en el backend a partir de las reglas activas + las cuentas de tipo tarjeta.
+- Botón **Registrar pago** en cada ocurrencia pendiente de una regla: crea un movimiento `expense` vinculado a la regla y la ocurrencia, y deja la ocurrencia marcada como pagada.
+- Seed inicial: las reglas salen de los datos actuales del calendario (gastos fijos y cuotas de deudas); las tarjetas siguen viniendo de las cuentas.
+
+### 2B. Reportes
+
+- Resumen del mes: gastos, ingresos, neto y gasto por categoría comparado con el mes anterior.
+- Evolución mensual de ingresos vs. gastos (últimos 12 meses por defecto).
+- Resumen de tarjetas: deuda actual, límite, disponible, gastos del mes y pagos del mes por tarjeta.
+- Exportar CSV de la tabla de categorías (desde el frontend).
+
+### 2C. Metas de ahorro
+
+- Metas con nombre, monto objetivo y fecha objetivo opcional.
+- Aportes y retiros manuales por meta con historial; progreso = aportes − retiros.
+- No mueven saldos de cuentas ni afectan presupuesto: es seguimiento de asignación del ahorro.
+- Crear, editar, archivar/reactivar y ver historial.
+
+### 2D. Diferido (no se implementa en esta fase)
+
+Presupuesto por plantilla automático, resumen anual de presupuesto y recordatorios.
+
+## 2. Modelo de datos
+
+### 2.1 `recurring_rules`
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id | Guid | PK |
+| Name | string(80) | Obligatorio |
+| Kind | `expense` \| `debt` | Gasto fijo o cuota de deuda |
+| Amount | decimal(12,2) | > 0; es el total mensual de la regla |
+| CategoryId | Guid | Categoría de tipo gasto (para mostrar y para el movimiento al pagar) |
+| AccountId | Guid? | Cuenta por defecto sugerida al registrar pago; opcional |
+| DaysCsv | string? | Días del mes 1–31 separados por coma; excluyente con `WeekdaysCsv` |
+| WeekdaysCsv | string? | Días ISO 1–7 (1=lunes … 7=domingo) separados por coma; excluyente con `DaysCsv` |
+| IsArchived | bool | Archivada no genera eventos |
+| CreatedAtUtc / UpdatedAtUtc | DateTimeOffset | |
+
+Reglas:
+- Debe tener exactamente un tipo de horario: `Days` (1–31, sin duplicados, ordenados) o `Weekdays` (1–7, sin duplicados).
+- `CategoryId` debe existir, ser de tipo gasto y estar activa al crear/editar.
+- `AccountId` si viene debe existir y estar activa.
+- No se elimina: se archiva/restaura.
+- Nombre obligatorio (1–80).
+
+### 2.2 Cambios en `transactions`
+
+- `RecurringRuleId` (Guid?, FK a `recurring_rules`, restrict) y `OccurrenceDate` (DateOnly?) opcionales.
+- Un movimiento creado desde el calendario guarda la regla y la fecha de ocurrencia que paga. La ocurrencia está pagada si existe un movimiento con esa pareja (`RecurringRuleId`, `OccurrenceDate`).
+- Si se elimina el movimiento, la ocurrencia vuelve a quedar pendiente. Editar el movimiento mantiene el vínculo.
+- No se permiten dos movimientos con la misma pareja regla+ocurrencia (`ALREADY_PAID`).
+
+### 2.3 `savings_goals` y `savings_goal_movements`
+
+`SavingsGoal`: Id, Name(80), TargetAmount decimal(12,2) > 0, TargetDate DateOnly?, IsArchived, CreatedAtUtc/UpdatedAtUtc.
+`SavingsGoalMovement`: Id, GoalId (FK cascade), Type (`contribution` \| `withdrawal`), Amount decimal(12,2) > 0, Date DateOnly, Note(500)?, CreatedAtUtc.
+
+Reglas:
+- Nombre único (case-insensitive) entre metas no archivadas.
+- `SavedAmount = suma(contribution) − suma(withdrawal)`; `Remaining = TargetAmount − SavedAmount`; `Progress = SavedAmount / TargetAmount` (número, puede superar 1).
+- Retiro no puede superar `SavedAmount` (`INSUFFICIENT_GOAL_SAVINGS`).
+- Fecha por defecto hoy; nota opcional.
+- Archivar/restaurar; no afecta cuentas, presupuesto ni reportes.
+
+## 3. Reglas del calendario (backend)
+
+- Rango de consulta `from`–`to` (DateOnly); por defecto primer día del mes actual al último día de 13 meses contados desde el mes actual. Máximo 24 meses.
+- Para cada mes del rango y cada regla activa:
+  - `Weekdays`: cada día del mes cuyo día ISO esté en la lista genera un evento con `Amount / cantidadDeOcurrenciasDelMes`; detalle = nombre de categoría + ` · ` + nombre del día en español (lunes…domingo).
+  - `Days`: se ajustan los días al último día del mes (29–31 → 28/29/30/31 según corresponda) y se deduplican; cada fecha genera un evento con `Amount / cantidadDeFechas`; detalle = nombre de categoría +, si hay más de una fecha, ` · parte de {amount}` con formato `1.234,56 US$`-equivalente.
+  - `Kind`: `expense` genera eventos tipo `expense`; `debt` tipo `debt`.
+- Por cada cuenta activa de tipo tarjeta con `CutoffDay`/`DueDay`:
+  - evento `cardCutoff` en el día de corte ajustado, nombre `Corte {cuenta}`, detalle `Fecha de corte`, monto nulo.
+  - evento `cardPayment` en el día de pago ajustado, nombre `Pago {cuenta}`, detalle `Fecha límite de pago`, monto nulo.
+- Orden: fecha, luego tipo (`debt`, `cardPayment`, `expense`, `cardCutoff`), luego nombre.
+- Cada evento incluye: date, type, name, amount, detail, recurringRuleId, categoryId, defaultAccountId, cardAccountId, paid, paidTransactionId.
+- Totales: `fixedTotal` = suma `Amount` de reglas activas `expense`; `debtTotal` = suma `Amount` de reglas activas `debt`; `monthlyCommitment` = suma de ambos.
+- **Registrar pago** (`POST /api/calendar/pay`):
+  - Body: `{ recurringRuleId, occurrenceDate, amount, fromAccountId, note? }`.
+  - Valida regla activa, ocurrencia real de esa regla en ese mes, cuenta activa, monto > 0, categoría de la regla activa y que no exista pago para la ocurrencia.
+  - Crea un movimiento `expense` con fecha = `occurrenceDate`, monto = `amount`, cuenta origen = `fromAccountId`, categoría = la de la regla, nota = la indicada o el nombre de la regla, `RecurringRuleId` y `OccurrenceDate`. Devuelve el movimiento creado.
+  - Cuenta en presupuesto y totales como cualquier gasto.
+
+Seed de reglas iniciales (cuando `Seed:Defaults=true` y `recurring_rules` está vacía; mapea a categorías existentes o fallback `Otros`/`Deudas`):
+
+| Nombre | Tipo | Monto | Horario | Categoría |
+|---|---|---|---|---|
+| Gasolina | expense | 100 | días 9,20,25 | Transporte |
+| Comida | expense | 50 | semana 2,4 (mar,jue) | Alimentación |
+| Aporte Madre | expense | 200 | días 15,30 | Otros |
+| Mantenimiento Vehículo | expense | 50 | día 15 | Transporte |
+| Ahorro Empresarial | expense | 50 | día 30 | Ahorro |
+| Internet | expense | 33 | día 24 | Servicios |
+| Luz | expense | 35 | día 5 | Servicios |
+| Internet móvil | expense | 13 | día 13 | Servicios |
+| Gimnasio | expense | 30 | día 8 | Servicios |
+| Spotify | expense | 4 | día 14 | Servicios |
+| opencode | expense | 10 | día 25 | Servicios |
+| Banco Agrícola | debt | 240 | día 30 | Deudas |
+| BAC Préstamo | debt | 171 | día 3 | Deudas |
+| BAC Extra | debt | 153.30 | día 3 | Deudas |
+| Cuscatlán Extra 1 | debt | 57.67 | día 19 | Deudas |
+| Cuscatlán Extra 2 | debt | 25.90 | día 19 | Deudas |
+
+Totales derivados: fijos 575,00 + deudas 647,87 = **1.222,87 US$**.
+
+## 4. API nueva
+
+Todas requieren sesión.
+
+### Reglas recurrentes
+
+- `GET /api/recurring-rules?includeArchived=false` → `RecurringRuleDto[]` (name, kind, amount, categoryId, categoryName, accountId, accountName, days[], weekdays[], isArchived).
+- `POST /api/recurring-rules` `{ name, kind, amount, categoryId, accountId?, days?, weekdays? }`.
+- `PUT /api/recurring-rules/{id}` mismo cuerpo.
+- `POST /api/recurring-rules/{id}/archive` y `/restore`.
+
+### Calendario
+
+- `GET /api/calendar?from=yyyy-MM-dd&to=yyyy-MM-dd` → `{ events[], fixedTotal, debtTotal, monthlyCommitment }`.
+- `POST /api/calendar/pay` `{ recurringRuleId, occurrenceDate, amount, fromAccountId, note? }` → `TransactionDto` (201).
+
+### Reportes
+
+- `GET /api/reports/summary?month=yyyy-MM` → `{ month, totalExpenses, totalIncome, net, totalPreviousExpenses, categories: [{ categoryId, categoryName, amount, previousAmount, variation }] }` (categorías con gasto en el mes o en el anterior; ordenadas por monto actual descendente).
+- `GET /api/reports/evolution?to=yyyy-MM&months=12` → `{ items: [{ month, expenses, income, net }] }` (meses consecutivos terminando en `to`, incluye meses en cero; `months` 1–24).
+- `GET /api/reports/cards?month=yyyy-MM` → `{ month, items: [{ accountId, name, debt, creditLimit, availableCredit, charges, payments }], totalDebt, totalCharges, totalPayments }`:
+  - `charges` = gastos del mes con origen en la tarjeta.
+  - `payments` = transferencias del mes con destino en la tarjeta.
+  - `debt`, `creditLimit`, `availableCredit` = valores actuales de la cuenta.
+
+### Metas de ahorro
+
+- `GET /api/savings-goals?includeArchived=false` → `SavingsGoalDto[]` con `savedAmount`, `remaining`, `progress`, `movements[]`.
+- `POST /api/savings-goals` `{ name, targetAmount, targetDate? }`; `PUT /api/savings-goals/{id}` mismo cuerpo.
+- `POST /api/savings-goals/{id}/archive` y `/restore`.
+- `POST /api/savings-goals/{id}/contributions` y `/withdrawals` `{ amount, date?, note? }` → `SavingsGoalDto` actualizado.
+
+## 5. UI
+
+- Navegación: Movimientos, Presupuesto, Tarjetas, Ahorro, Calendario, **Reportes**, Configuración.
+- **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana).
+- **Reportes** (`/reportes`): selector de mes; tarjetas de totales; tabla de gasto por categoría con mes anterior, variación y botón Exportar CSV; evolución mensual (12 meses) con ingresos/gastos/neto; tabla de tarjetas del mes.
+- **Ahorro**: además de saldo y movimientos, sección **Metas de ahorro** con progreso, aportar, retirar, historial, editar, archivar/reactivar y ver archivadas.
+
+## 6. Criterios de aceptación
+
+1. Crear/editar/archivar reglas y ver el calendario actualizado sin tocar código; el seed reproduce los totales 575 + 647,87 = 1.222,87.
+2. Registrar un pago desde el calendario crea un gasto visible en Movimientos, suma en el presupuesto del mes y marca la ocurrencia como pagada; no se puede pagar dos veces; borrar el movimiento la desmarca.
+3. Reportes de resumen, evolución y tarjetas calculan bien con datos de varios meses; transferencias y ajustes no ensucian gastos/ingresos.
+4. Metas de ahorro permiten aportar/retirar, validan sobregiro y muestran progreso/historial; archivar/reactivar funciona; no afecta cuentas ni presupuesto.
+5. Tests backend y frontend verdes; build y lint correctos; Fase 1 sigue funcionando.
