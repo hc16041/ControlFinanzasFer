@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Local data & secrets
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.local
+
+# Logs
+*.log
+/tmp/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Scratch
+*.tmp
