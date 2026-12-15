@@ -377,8 +377,9 @@ export const api = {
     recurringRuleId: string
     occurrenceDate: string
     amount: number
-    fromAccountId: string
+    fromAccountId?: string
     note?: string
+    goalId?: string
   }) => request<Transaction>('/api/calendar/pay', { method: 'POST', body: jsonBody(input) }),
 
   getReportSummary: (month: string) =>

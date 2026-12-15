@@ -9,6 +9,7 @@ import {
   type Category,
   type RecurringRule,
   type RecurringRuleKind,
+  type SavingsGoal,
 } from '../api/client'
 import { Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
@@ -90,6 +91,7 @@ export function Calendar() {
   const [rules, setRules] = useState<RecurringRule[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [goals, setGoals] = useState<SavingsGoal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -107,13 +109,15 @@ export function Calendar() {
       api.getRecurringRules(true),
       api.getAccounts(true),
       api.getCategories(true),
+      api.getSavingsGoals(),
     ])
-      .then(([calendarData, ruleData, accountData, categoryData]) => {
+      .then(([calendarData, ruleData, accountData, categoryData, goalData]) => {
         if (!active) return
         setData(calendarData)
         setRules(ruleData)
         setAccounts(accountData)
         setCategories(categoryData)
+        setGoals(goalData)
       })
       .catch((err) => {
         if (active) setError(errorMessage(err))
@@ -245,6 +249,10 @@ export function Calendar() {
     (left, right) => Number(left.isArchived) - Number(right.isArchived) || left.name.localeCompare(right.name, 'es'),
   )
   const activeAccounts = accounts.filter((account) => !account.isArchived)
+  const activeGoals = goals.filter((goal) => !goal.isArchived)
+  const savingsCategoryIds = new Set(
+    categories.filter((category) => normalizeText(category.name) === 'ahorro').map((category) => category.id),
+  )
   const gasolinaRule = sortedRules.find(
     (rule) => !rule.isArchived && normalizeText(rule.name) === 'gasolina',
   )
@@ -545,6 +553,8 @@ export function Calendar() {
         <PayEventModal
           event={payingEvent}
           accounts={activeAccounts}
+          goals={activeGoals}
+          isSavings={Boolean(payingEvent.categoryId && savingsCategoryIds.has(payingEvent.categoryId))}
           onClose={() => setPayingEvent(null)}
           onSaved={() => {
             setPayingEvent(null)
@@ -614,14 +624,18 @@ function EventItem({
   )
 }
 
-function PayEventModal({
+export function PayEventModal({
   event,
   accounts,
+  goals,
+  isSavings,
   onClose,
   onSaved,
 }: {
   event: CalendarEvent
   accounts: Account[]
+  goals: SavingsGoal[]
+  isSavings: boolean
   onClose: () => void
   onSaved: () => void
 }) {
@@ -634,6 +648,7 @@ function PayEventModal({
     event.amount !== null ? String(Math.round(event.amount * 100) / 100) : '',
   )
   const [accountId, setAccountId] = useState(defaultAccountId)
+  const [goalId, setGoalId] = useState(() => (goals.length === 1 ? goals[0].id : ''))
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -646,22 +661,34 @@ function PayEventModal({
       setError('Ingresa un monto mayor que cero.')
       return
     }
-    if (!accountId) {
+    if (!isSavings && !accountId) {
       setError('Elige una cuenta de origen.')
+      return
+    }
+    if (isSavings && goals.length > 1 && !goalId) {
+      setError('Elige la meta de ahorro.')
       return
     }
     if (!event.recurringRuleId) {
       setError('Este evento no se puede registrar como pago.')
       return
     }
+    const selectedGoalId = isSavings
+      ? goals.some((goal) => goal.id === goalId)
+        ? goalId
+        : goals.length === 1
+          ? goals[0].id
+          : undefined
+      : undefined
     setBusy(true)
     try {
       await api.payCalendarOccurrence({
         recurringRuleId: event.recurringRuleId,
         occurrenceDate: event.date,
         amount: numeric,
-        fromAccountId: accountId,
+        fromAccountId: isSavings ? undefined : accountId,
         note: note.trim() || undefined,
+        goalId: selectedGoalId,
       })
       onSaved()
     } catch (err) {
@@ -690,17 +717,48 @@ function PayEventModal({
               required
             />
           </label>
-          <label className="field">
-            <span>Cuenta de origen</span>
-            <select value={accountId} onChange={(changeEvent) => setAccountId(changeEvent.target.value)}>
-              <option value="">Elige una cuenta</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {accountOptionLabel(account)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!isSavings && (
+            <label className="field">
+              <span>Cuenta de origen</span>
+              <select value={accountId} onChange={(changeEvent) => setAccountId(changeEvent.target.value)}>
+                <option value="">Elige una cuenta</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {accountOptionLabel(account)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {isSavings && goals.length > 1 && (
+            <label className="field">
+              <span>Meta de ahorro</span>
+              <select value={goalId} onChange={(changeEvent) => setGoalId(changeEvent.target.value)}>
+                <option value="">Elige una meta</option>
+                {goals.map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {isSavings && goals.length === 1 && (
+            <p className="hint span-2">
+              Se aplicará automáticamente a la meta «{goals[0].name}».
+            </p>
+          )}
+          {isSavings && goals.length === 0 && (
+            <p className="hint span-2">
+              No hay metas activas; el pago solo actualizará el saldo de ahorro.
+            </p>
+          )}
+          {isSavings && (
+            <p className="hint span-2">
+              Se agregará a la cuenta Ahorro. Si ya existe un ahorro registrado en esa fecha, se vincula sin
+              duplicarlo.
+            </p>
+          )}
           <label className="field span-2">
             <span>Nota (opcional)</span>
             <input

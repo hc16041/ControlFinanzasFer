@@ -69,6 +69,7 @@ public sealed record PayCalendarRequest(
     DateOnly? OccurrenceDate,
     decimal? Amount,
     Guid? FromAccountId,
-    string? Note);
+    string? Note,
+    Guid? GoalId);
 
 public sealed record PayCalendarResultDto(TransactionDto Movement);

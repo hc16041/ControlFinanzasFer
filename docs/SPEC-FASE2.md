@@ -9,7 +9,7 @@ Continúa la Fase 1 (`docs/SPEC.md`) sin romper sus reglas: un solo libro de mov
 - Tabla `recurring_rules` editable desde la UI; se eliminan los datos hardcodeados del frontend.
 - Reglas de días del mes con **montos por día** opcionales: `dayAmounts: [{ day, grossAmount, discount }]`; el total de cada día es `grossAmount − discount`, el detalle del evento muestra `gasto` y `descuento`, y el monto mensual de la regla es la suma de los totales. Si no hay `dayAmounts`, el monto se reparte en partes iguales como antes.
 - El calendario se genera en el backend a partir de las reglas activas + las cuentas de tipo tarjeta.
-- Botón **Registrar pago** en cada ocurrencia pendiente de una regla: crea un movimiento `expense` vinculado a la regla y la ocurrencia, y deja la ocurrencia marcada como pagada.
+- Botón **Registrar pago** en cada ocurrencia pendiente de una regla: crea un movimiento `expense` vinculado a la regla y la ocurrencia, y deja la ocurrencia marcada como pagada. Si la categoría de la regla es `Ahorro` (p. ej. Ahorro Empresarial), el pago no pide cuenta de origen: crea un movimiento `savings` de entrada a la cuenta Ahorro vinculado a la ocurrencia y lo aplica como aporte a la meta (o reutiliza un ahorro ya registrado en esa fecha sin regla, vinculándolo sin duplicarlo ni tocar la meta).
 - Seed inicial: las reglas salen de los datos actuales del calendario (gastos fijos y cuotas de deudas); las tarjetas siguen viniendo de las cuentas.
 
 ### 2B. Reportes
@@ -134,7 +134,7 @@ Todas requieren sesión.
 ### Calendario
 
 - `GET /api/calendar?from=yyyy-MM-dd&to=yyyy-MM-dd` → `{ events[], fixedTotal, debtTotal, monthlyCommitment }`.
-- `POST /api/calendar/pay` `{ recurringRuleId, occurrenceDate, amount, fromAccountId, note? }` → `TransactionDto` (201).
+- `POST /api/calendar/pay` `{ recurringRuleId, occurrenceDate, amount, fromAccountId?, note?, goalId? }` → `TransactionDto` (201). Para reglas de categoría `Ahorro` no requiere `fromAccountId`; crea/vincula un movimiento `savings` en Ahorro, aplica aporte a la meta (`goalId` obligatorio si hay varias metas activas) y reutiliza un ahorro sin vincular de la misma fecha si existe.
 
 ### Reportes
 
@@ -157,7 +157,7 @@ Todas requieren sesión.
 ## 5. UI
 
 - Navegación: Movimientos, Presupuesto, Tarjetas, Ahorro, Calendario, **Reportes**, Configuración.
-- **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana, y opción **Montos distintos por día** con filas día/gasto/descuento/total).
+- **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; para reglas de categoría Ahorro oculta la cuenta, muestra la meta/selector si hay varias activas y avisa que no duplica un ahorro ya registrado en la fecha; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana, y opción **Montos distintos por día** con filas día/gasto/descuento/total).
 - **Reportes** (`/reportes`): selector de mes; tarjetas de totales; tabla de gasto por categoría con mes anterior, variación y botón Exportar CSV; evolución mensual (12 meses) con ingresos/gastos/neto; tabla de tarjetas del mes.
 - **Ahorro**: saldo y movimientos propios; Entrada/Salida sin selector de cuenta (con selector de meta si hay varias activas) y actualización automática de la meta; sección **Metas de ahorro** con progreso, historial, editar, archivar/reactivar y ver archivadas.
 

@@ -1,4 +1,5 @@
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Transactions;
 using ControlFinanzas.Api.Domain.Entities;
 using ControlFinanzas.Api.Infrastructure.Persistence;
@@ -6,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ControlFinanzas.Api.Application.Calendar;
 
-public sealed class CalendarService(AppDbContext db, IClock clock)
+public sealed class CalendarService(AppDbContext db, IClock clock, SavingsGoalService goals)
 {
+    private const string SavingsCategoryName = "Ahorro";
     private static readonly Dictionary<string, int> TypeOrder = new()
     {
         ["debt"] = 0,
@@ -171,19 +173,27 @@ public sealed class CalendarService(AppDbContext db, IClock clock)
 
         var occurrenceDate = request.OccurrenceDate.Value;
         var amount = Money.RequirePositive(request.Amount);
+        var isSavingsRule = string.Equals(
+            rule.Category.Name.Trim(),
+            SavingsCategoryName,
+            StringComparison.OrdinalIgnoreCase);
 
-        if (request.FromAccountId is null || request.FromAccountId == Guid.Empty)
+        Account? account = null;
+        if (!isSavingsRule)
         {
-            throw AppException.BadRequest("ACCOUNT_REQUIRED", "Elige una cuenta de origen.");
-        }
+            if (request.FromAccountId is null || request.FromAccountId == Guid.Empty)
+            {
+                throw AppException.BadRequest("ACCOUNT_REQUIRED", "Elige una cuenta de origen.");
+            }
 
-        var account = await db.Accounts.FirstOrDefaultAsync(
-            item => item.Id == request.FromAccountId.Value,
-            cancellationToken)
-            ?? throw AppException.BadRequest("ACCOUNT_NOT_FOUND", "La cuenta no existe.");
-        if (account.IsArchived)
-        {
-            throw AppException.BadRequest("ACCOUNT_ARCHIVED", "La cuenta está archivada.");
+            account = await db.Accounts.FirstOrDefaultAsync(
+                item => item.Id == request.FromAccountId.Value,
+                cancellationToken)
+                ?? throw AppException.BadRequest("ACCOUNT_NOT_FOUND", "La cuenta no existe.");
+            if (account.IsArchived)
+            {
+                throw AppException.BadRequest("ACCOUNT_ARCHIVED", "La cuenta está archivada.");
+            }
         }
 
         if (rule.Category.Kind != CategoryKind.Expense)
@@ -212,6 +222,17 @@ public sealed class CalendarService(AppDbContext db, IClock clock)
             throw AppException.Conflict("ALREADY_PAID", "Este pago ya está registrado.");
         }
 
+        if (isSavingsRule)
+        {
+            return await PaySavingsOccurrenceAsync(
+                rule,
+                occurrenceDate,
+                amount,
+                request.GoalId,
+                request.Note,
+                cancellationToken);
+        }
+
         var note = InputText.NormalizeNote(request.Note) ?? rule.Name;
         var movement = new Movement
         {
@@ -219,7 +240,7 @@ public sealed class CalendarService(AppDbContext db, IClock clock)
             Type = TransactionType.Expense,
             Date = occurrenceDate,
             Amount = amount,
-            FromAccountId = account.Id,
+            FromAccountId = account!.Id,
             CategoryId = rule.CategoryId,
             RecurringRuleId = rule.Id,
             OccurrenceDate = occurrenceDate,
@@ -233,5 +254,85 @@ public sealed class CalendarService(AppDbContext db, IClock clock)
         db.Movements.Add(movement);
         await db.SaveChangesAsync(cancellationToken);
         return new PayCalendarResultDto(TransactionMapper.Map(movement));
+    }
+
+    private async Task<PayCalendarResultDto> PaySavingsOccurrenceAsync(
+        RecurringRule rule,
+        DateOnly occurrenceDate,
+        decimal amount,
+        Guid? goalId,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        var savings = await db.Accounts.FirstOrDefaultAsync(
+            account => account.Type == AccountType.Savings,
+            cancellationToken)
+            ?? throw new AppException("SAVINGS_NOT_FOUND", "No existe la cuenta de ahorro.", 500);
+
+        var candidates = await db.Movements
+            .Where(movement =>
+                movement.Type == TransactionType.Savings &&
+                movement.ToAccountId == savings.Id &&
+                movement.Date == occurrenceDate &&
+                movement.RecurringRuleId == null &&
+                movement.OccurrenceDate == null)
+            .ToListAsync(cancellationToken);
+        candidates = candidates
+            .OrderBy(movement => movement.CreatedAtUtc)
+            .ThenBy(movement => movement.Id)
+            .ToList();
+        var existing = candidates.FirstOrDefault(movement => movement.Amount == amount)
+            ?? candidates.FirstOrDefault();
+        if (existing is not null)
+        {
+            existing.RecurringRuleId = rule.Id;
+            existing.OccurrenceDate = occurrenceDate;
+            existing.UpdatedAtUtc = clock.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            existing.FromAccount = null;
+            existing.ToAccount = savings;
+            existing.Category = null;
+            existing.RecurringRule = rule;
+            return new PayCalendarResultDto(TransactionMapper.Map(existing));
+        }
+
+        var normalizedNote = InputText.NormalizeNote(note) ?? rule.Name;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var movement = new Movement
+            {
+                Id = Guid.NewGuid(),
+                Type = TransactionType.Savings,
+                Date = occurrenceDate,
+                Amount = amount,
+                FromAccountId = null,
+                ToAccountId = savings.Id,
+                CategoryId = null,
+                RecurringRuleId = rule.Id,
+                OccurrenceDate = occurrenceDate,
+                Note = normalizedNote,
+                CreatedAtUtc = clock.UtcNow
+            };
+            movement.ToAccount = savings;
+            movement.RecurringRule = rule;
+            db.Movements.Add(movement);
+            await db.SaveChangesAsync(cancellationToken);
+            await goals.ApplySavingsMovementAsync(
+                goalId,
+                movement.Id,
+                SavingsGoalMovementType.Contribution,
+                amount,
+                occurrenceDate,
+                normalizedNote,
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new PayCalendarResultDto(TransactionMapper.Map(movement));
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 }

@@ -6,6 +6,7 @@ using ControlFinanzas.Api.Application.Calendar;
 using ControlFinanzas.Api.Application.Categories;
 using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Reports;
+using ControlFinanzas.Api.Application.Savings;
 using ControlFinanzas.Api.Application.Transactions;
 
 namespace ControlFinanzas.Api.Tests;
@@ -310,6 +311,168 @@ public sealed class Phase2Tests
             }),
             HttpStatusCode.BadRequest,
             "INVALID_SCHEDULE");
+    }
+
+    [Fact]
+    public async Task Calendar_pay_savings_rule_creates_savings_entry_and_goal_contribution()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+        var savingsCategory = await CreateCategoryAsync(client, "Ahorro", "expense");
+        var goal = await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync("/api/savings-goals", new
+        {
+            name = "Ahorro Por Inercia",
+            targetAmount = 500m
+        }));
+        var rule = await CreateRuleAsync(client, "Ahorro Empresarial", "expense", 50m, savingsCategory.Id, days: [30]);
+
+        var january = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/calendar/pay", new
+        {
+            recurringRuleId = rule.Id,
+            occurrenceDate = "2027-01-30",
+            amount = 50m
+        }));
+        Assert.Equal("savings", january.Type);
+        Assert.Null(january.FromAccountId);
+        Assert.Equal("Ahorro", january.ToAccountName);
+        Assert.Equal(rule.Id, january.RecurringRuleId);
+        Assert.Equal(new DateOnly(2027, 1, 30), january.OccurrenceDate);
+
+        var savingsAfterJanuary = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
+        Assert.Equal(50m, savingsAfterJanuary.Balance);
+        Assert.Single(savingsAfterJanuary.Movements);
+        var goalAfterJanuary = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(50m, goalAfterJanuary.SavedAmount);
+        Assert.Equal(450m, goalAfterJanuary.Remaining);
+        Assert.Equal("contribution", goalAfterJanuary.Movements[0].Type);
+        Assert.Equal(50m, goalAfterJanuary.Movements[0].Amount);
+
+        var transactions = await ReadOkAsync<TransactionListDto>(
+            await client.GetAsync("/api/transactions?from=2027-01-01&to=2027-01-31"));
+        Assert.Equal(0m, transactions.TotalExpenses);
+        Assert.Equal(0m, transactions.TotalIncome);
+        var calendarJanuary = await ReadOkAsync<CalendarDto>(
+            await client.GetAsync("/api/calendar?from=2027-01-01&to=2027-01-31"));
+        var paidJanuary = Assert.Single(calendarJanuary.Events.Where(item => item.RecurringRuleId == rule.Id));
+        Assert.True(paidJanuary.Paid);
+        Assert.Equal(january.Id, paidJanuary.PaidTransactionId);
+
+        // Next month (day 30 clamps to Feb 28) creates a new savings entry and goal contribution.
+        var february = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/calendar/pay", new
+        {
+            recurringRuleId = rule.Id,
+            occurrenceDate = "2027-02-28",
+            amount = 50m
+        }));
+        Assert.Equal("savings", february.Type);
+        Assert.NotEqual(january.Id, february.Id);
+        var savingsAfterFebruary = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
+        Assert.Equal(100m, savingsAfterFebruary.Balance);
+        Assert.Equal(2, savingsAfterFebruary.Movements.Count);
+        var goalAfterFebruary = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(100m, goalAfterFebruary.SavedAmount);
+
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/calendar/pay", new
+            {
+                recurringRuleId = rule.Id,
+                occurrenceDate = "2027-01-30",
+                amount = 50m
+            }),
+            HttpStatusCode.Conflict,
+            "ALREADY_PAID");
+
+        // Multiple active goals require an explicit goal and roll back the movement if missing.
+        var secondGoal = await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync("/api/savings-goals", new
+        {
+            name = "Emergencias",
+            targetAmount = 300m
+        }));
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/calendar/pay", new
+            {
+                recurringRuleId = rule.Id,
+                occurrenceDate = "2027-03-30",
+                amount = 50m
+            }),
+            HttpStatusCode.BadRequest,
+            "GOAL_REQUIRED");
+        Assert.Equal(100m, (await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"))).Balance);
+        var march = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/calendar/pay", new
+        {
+            recurringRuleId = rule.Id,
+            occurrenceDate = "2027-03-30",
+            amount = 50m,
+            goalId = secondGoal.Id
+        }));
+        Assert.Equal("savings", march.Type);
+        var goalsAfterMarch = await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals"));
+        Assert.Equal(100m, Assert.Single(goalsAfterMarch.Where(item => item.Id == goal.Id)).SavedAmount);
+        Assert.Equal(50m, Assert.Single(goalsAfterMarch.Where(item => item.Id == secondGoal.Id)).SavedAmount);
+    }
+
+    [Fact]
+    public async Task Calendar_pay_savings_rule_reuses_existing_manual_savings_entry_without_duplicating()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+        var savingsCategory = await CreateCategoryAsync(client, "Ahorro", "expense");
+        var rule = await CreateRuleAsync(client, "Ahorro Empresarial", "expense", 50m, savingsCategory.Id, days: [30]);
+
+        // Mirrors production: a manual savings entry exists on the occurrence date with no goal link,
+        // and the goal carries a manual contribution.
+        var manualEntry = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/entries", new
+        {
+            amount = 50m,
+            date = "2027-01-30",
+            note = "registro manual"
+        }));
+        Assert.Equal("savings", manualEntry.Type);
+        var goal = await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync("/api/savings-goals", new
+        {
+            name = "Ahorro Por Inercia",
+            targetAmount = 500m
+        }));
+        await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync(
+            $"/api/savings-goals/{goal.Id}/contributions",
+            new { amount = 50m, date = "2027-01-30", note = "aporte manual" }));
+
+        var paid = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/calendar/pay", new
+        {
+            recurringRuleId = rule.Id,
+            occurrenceDate = "2027-01-30",
+            amount = 50m
+        }));
+        Assert.Equal(manualEntry.Id, paid.Id);
+        Assert.Equal(rule.Id, paid.RecurringRuleId);
+        Assert.Equal(new DateOnly(2027, 1, 30), paid.OccurrenceDate);
+
+        var savingsAfterJanuary = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
+        Assert.Equal(50m, savingsAfterJanuary.Balance);
+        Assert.Single(savingsAfterJanuary.Movements);
+        var goalAfterJanuary = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(50m, goalAfterJanuary.SavedAmount);
+        Assert.Single(goalAfterJanuary.Movements);
+        var calendarJanuary = await ReadOkAsync<CalendarDto>(
+            await client.GetAsync("/api/calendar?from=2027-01-01&to=2027-01-31"));
+        var eventJanuary = Assert.Single(calendarJanuary.Events.Where(item => item.RecurringRuleId == rule.Id));
+        Assert.True(eventJanuary.Paid);
+        Assert.Equal(manualEntry.Id, eventJanuary.PaidTransactionId);
+
+        // Next month has no existing manual entry, so a new savings movement and goal contribution are created.
+        var february = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/calendar/pay", new
+        {
+            recurringRuleId = rule.Id,
+            occurrenceDate = "2027-02-28",
+            amount = 50m
+        }));
+        Assert.Equal("savings", february.Type);
+        Assert.NotEqual(manualEntry.Id, february.Id);
+        var savingsAfterFebruary = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
+        Assert.Equal(100m, savingsAfterFebruary.Balance);
+        Assert.Equal(2, savingsAfterFebruary.Movements.Count);
+        var goalAfterFebruary = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(100m, goalAfterFebruary.SavedAmount);
     }
 
     [Fact]
