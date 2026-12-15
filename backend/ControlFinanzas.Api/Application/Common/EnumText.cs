@@ -1,0 +1,56 @@
+using ControlFinanzas.Api.Domain.Entities;
+
+namespace ControlFinanzas.Api.Application.Common;
+
+public static class EnumText
+{
+    public static string ToApi(AccountType value) => value switch
+    {
+        AccountType.Cash => "cash",
+        AccountType.Bank => "bank",
+        AccountType.Card => "card",
+        AccountType.Savings => "savings",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToApi(CategoryKind value) => value switch
+    {
+        CategoryKind.Expense => "expense",
+        CategoryKind.Income => "income",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static string ToApi(TransactionType value) => value switch
+    {
+        TransactionType.Expense => "expense",
+        TransactionType.Income => "income",
+        TransactionType.Transfer => "transfer",
+        TransactionType.Adjustment => "adjustment",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static AccountType ParseAccountType(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "cash" => AccountType.Cash,
+        "bank" => AccountType.Bank,
+        "card" => AccountType.Card,
+        "savings" => AccountType.Savings,
+        _ => throw AppException.BadRequest("INVALID_ACCOUNT_TYPE", "Tipo de cuenta inválido.")
+    };
+
+    public static CategoryKind ParseCategoryKind(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "expense" => CategoryKind.Expense,
+        "income" => CategoryKind.Income,
+        _ => throw AppException.BadRequest("INVALID_CATEGORY_KIND", "Tipo de categoría inválido.")
+    };
+
+    public static TransactionType ParseTransactionType(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "expense" => TransactionType.Expense,
+        "income" => TransactionType.Income,
+        "transfer" => TransactionType.Transfer,
+        "adjustment" => TransactionType.Adjustment,
+        _ => throw AppException.BadRequest("INVALID_TYPE", "Tipo de movimiento inválido.")
+    };
+}
