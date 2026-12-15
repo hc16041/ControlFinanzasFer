@@ -16,7 +16,7 @@
 
 - T1 | S1, S2, S3, S4 | inline | done | Backend: `DayAmountsJson`, DTO/request/validaciones, `RuleSchedule`, seed Gasolina y migración `Phase4GasolineDayAmounts`; tests 17/17 y migración verificada sobre DB legacy
 - T2 | S5 | inline | done | Frontend: `dayAmounts` en tipos, modal con filas día/gasto/descuento/total, lista y nota dinámica; tests 11/11, build y lint OK; verificado en local desktop/móvil
-- T3 | S4, S5 | inline | pending | Deploy, verificación en producción y documentación
+- T3 | S4, S5 | inline | done | Imagen reconstruida y contenedor recreado (`healthy`); migración aplicada en producción; verificado por API y Playwright
 
 ## Log
 
