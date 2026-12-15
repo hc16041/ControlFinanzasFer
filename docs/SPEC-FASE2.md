@@ -7,6 +7,7 @@ Continúa la Fase 1 (`docs/SPEC.md`) sin romper sus reglas: un solo libro de mov
 ### 2A. Calendario conectado a la base (reglas recurrentes + registrar pago)
 
 - Tabla `recurring_rules` editable desde la UI; se eliminan los datos hardcodeados del frontend.
+- Reglas de días del mes con **montos por día** opcionales: `dayAmounts: [{ day, grossAmount, discount }]`; el total de cada día es `grossAmount − discount`, el detalle del evento muestra `gasto` y `descuento`, y el monto mensual de la regla es la suma de los totales. Si no hay `dayAmounts`, el monto se reparte en partes iguales como antes.
 - El calendario se genera en el backend a partir de las reglas activas + las cuentas de tipo tarjeta.
 - Botón **Registrar pago** en cada ocurrencia pendiente de una regla: crea un movimiento `expense` vinculado a la regla y la ocurrencia, y deja la ocurrencia marcada como pagada.
 - Seed inicial: las reglas salen de los datos actuales del calendario (gastos fijos y cuotas de deudas); las tarjetas siguen viniendo de las cuentas.
@@ -100,7 +101,7 @@ Seed de reglas iniciales (cuando `Seed:Defaults=true` y `recurring_rules` está 
 
 | Nombre | Tipo | Monto | Horario | Categoría |
 |---|---|---|---|---|
-| Gasolina | expense | 100 | días 9,20,25 | Transporte |
+| Gasolina | expense | 98.90 | días 9,20,25 con gasto y descuento por día (9: 35−2.10=32.90; 20: 40−4=36; 25: 40−10=30) | Transporte |
 | Comida | expense | 50 | semana 2,4 (mar,jue) | Alimentación |
 | Aporte Madre | expense | 200 | días 15,30 | Otros |
 | Mantenimiento Vehículo | expense | 50 | día 15 | Transporte |
@@ -117,7 +118,7 @@ Seed de reglas iniciales (cuando `Seed:Defaults=true` y `recurring_rules` está 
 | Cuscatlán Extra 1 | debt | 57.67 | día 19 | Deudas |
 | Cuscatlán Extra 2 | debt | 25.90 | día 19 | Deudas |
 
-Totales derivados: fijos 575,00 + deudas 647,87 = **1.222,87 US$**.
+Totales derivados: fijos 573,90 + deudas 647,87 = **1.221,77 US$**.
 
 ## 4. API nueva
 
@@ -125,8 +126,8 @@ Todas requieren sesión.
 
 ### Reglas recurrentes
 
-- `GET /api/recurring-rules?includeArchived=false` → `RecurringRuleDto[]` (name, kind, amount, categoryId, categoryName, accountId, accountName, days[], weekdays[], isArchived).
-- `POST /api/recurring-rules` `{ name, kind, amount, categoryId, accountId?, days?, weekdays? }`.
+- `GET /api/recurring-rules?includeArchived=false` → `RecurringRuleDto[]` (name, kind, amount, categoryId, categoryName, accountId, accountName, days[], weekdays[], isArchived, dayAmounts[{ day, grossAmount, discount, total }]).
+- `POST /api/recurring-rules` `{ name, kind, amount?, categoryId, accountId?, days?, weekdays?, dayAmounts? }` (`amount` se calcula si viene `dayAmounts`).
 - `PUT /api/recurring-rules/{id}` mismo cuerpo.
 - `POST /api/recurring-rules/{id}/archive` y `/restore`.
 
@@ -156,13 +157,13 @@ Todas requieren sesión.
 ## 5. UI
 
 - Navegación: Movimientos, Presupuesto, Tarjetas, Ahorro, Calendario, **Reportes**, Configuración.
-- **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana).
+- **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana, y opción **Montos distintos por día** con filas día/gasto/descuento/total).
 - **Reportes** (`/reportes`): selector de mes; tarjetas de totales; tabla de gasto por categoría con mes anterior, variación y botón Exportar CSV; evolución mensual (12 meses) con ingresos/gastos/neto; tabla de tarjetas del mes.
 - **Ahorro**: saldo y movimientos propios; Entrada/Salida sin selector de cuenta (con selector de meta si hay varias activas) y actualización automática de la meta; sección **Metas de ahorro** con progreso, historial, editar, archivar/reactivar y ver archivadas.
 
 ## 6. Criterios de aceptación
 
-1. Crear/editar/archivar reglas y ver el calendario actualizado sin tocar código; el seed reproduce los totales 575 + 647,87 = 1.222,87.
+1. Crear/editar/archivar reglas y ver el calendario actualizado sin tocar código; el seed reproduce los totales 573,90 + 647,87 = 1.221,77 (Gasolina por día con gasto/descuento: 32,90 + 36 + 30 = 98,90).
 2. Registrar un pago desde el calendario crea un gasto visible en Movimientos, suma en el presupuesto del mes y marca la ocurrencia como pagada; no se puede pagar dos veces; borrar el movimiento la desmarca.
 3. Reportes de resumen, evolución y tarjetas calculan bien con datos de varios meses; transferencias y ajustes no ensucian gastos/ingresos.
 4. Entrada/Salida de ahorro no piden cuenta contraparte, mueven solo la cuenta Ahorro y actualizan la meta activa (aporte/retiro); editar o eliminar el movimiento recalcula la meta; archivar/reactivar metas funciona; no afecta otras cuentas, presupuesto ni totales.

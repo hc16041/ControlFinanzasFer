@@ -31,6 +31,13 @@ interface EventWithDate {
   date: Date
 }
 
+interface DayAmountRow {
+  id: number
+  day: string
+  grossAmount: string
+  discount: string
+}
+
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
@@ -238,6 +245,19 @@ export function Calendar() {
     (left, right) => Number(left.isArchived) - Number(right.isArchived) || left.name.localeCompare(right.name, 'es'),
   )
   const activeAccounts = accounts.filter((account) => !account.isArchived)
+  const gasolinaRule = sortedRules.find(
+    (rule) => !rule.isArchived && normalizeText(rule.name) === 'gasolina',
+  )
+  const gasolinaNote = gasolinaRule?.dayAmounts.length
+    ? `Gasolina: ${gasolinaRule.dayAmounts
+        .map(
+          (item) =>
+            `día ${item.day} ${formatMoney(item.total)} (gasto ${formatMoney(item.grossAmount)} − descuento ${formatMoney(item.discount)})`,
+        )
+        .join(' · ')}.`
+    : gasolinaRule
+      ? `Gasolina (${formatMoney(gasolinaRule.amount)}) se reparte entre los días ${gasolinaRule.days.join(', ')}.`
+      : ''
 
   return (
     <section className="calendar-page">
@@ -458,10 +478,9 @@ export function Calendar() {
           </div>
 
           <p className="cal-note muted num">
-            Gasolina (100 US$) se reparte en 3 cargas los días 9, 20 y 25; el aporte a tu madre (200 US$: 100 el
-            15 y 100 el 30) en dos partes el 15 y el 30; la comida (50 US$) entre los martes y jueves del mes. En
-            febrero, lo del día 30 cae el último día del mes. Las tarjetas muestran fecha sin monto porque depende
-            del estado de cuenta.
+            {gasolinaNote ? `${gasolinaNote} ` : ''}El aporte a tu madre (200 US$: 100 el 15 y 100 el 30) en dos
+            partes el 15 y el 30; la comida (50 US$) entre los martes y jueves del mes. En febrero, lo del día 30
+            cae el último día del mes. Las tarjetas muestran fecha sin monto porque depende del estado de cuenta.
           </p>
 
           <details className="ledger-panel rules-panel">
@@ -724,6 +743,7 @@ function RuleModal({
   onClose: () => void
   onSaved: () => void
 }) {
+  const initialDayAmounts = rule?.dayAmounts ?? []
   const [name, setName] = useState(rule?.name ?? '')
   const [kind, setKind] = useState<RecurringRuleKind>(rule?.kind ?? 'expense')
   const [amount, setAmount] = useState(rule ? String(rule.amount) : '')
@@ -734,6 +754,16 @@ function RuleModal({
   )
   const [daysText, setDaysText] = useState(rule ? rule.days.join(', ') : '')
   const [weekdays, setWeekdays] = useState<number[]>(rule?.weekdays ?? [])
+  const [customDays, setCustomDays] = useState(initialDayAmounts.length > 0)
+  const [dayAmountRows, setDayAmountRows] = useState<DayAmountRow[]>(() =>
+    initialDayAmounts.map((item, index) => ({
+      id: index,
+      day: String(item.day),
+      grossAmount: String(item.grossAmount),
+      discount: String(item.discount),
+    })),
+  )
+  const [rowSequence, setRowSequence] = useState(initialDayAmounts.length)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -743,11 +773,55 @@ function RuleModal({
   const accountOptions = accounts.filter(
     (account) => !account.isArchived || account.id === rule?.accountId,
   )
+  const usesCustomDays = scheduleMode === 'days' && customDays
 
   function toggleWeekday(day: number) {
     setWeekdays((current) =>
       current.includes(day) ? current.filter((item) => item !== day) : [...current, day],
     )
+  }
+
+  function toggleCustomDays(enabled: boolean) {
+    setCustomDays(enabled)
+    if (!enabled || dayAmountRows.length > 0) return
+    const tokens = daysText
+      .split(/[\s,]+/)
+      .map((token) => token.trim())
+      .filter(Boolean)
+    const parsed = tokens.map(Number).filter((value) => Number.isInteger(value) && value >= 1 && value <= 31)
+    const uniqueDays = Array.from(new Set(parsed)).sort((left, right) => left - right)
+    const nextRows =
+      uniqueDays.length > 0
+        ? uniqueDays.map((day, index) => ({
+            id: rowSequence + index + 1,
+            day: String(day),
+            grossAmount: '',
+            discount: '',
+          }))
+        : [{ id: rowSequence + 1, day: '', grossAmount: '', discount: '' }]
+    setRowSequence(rowSequence + nextRows.length)
+    setDayAmountRows(nextRows)
+  }
+
+  function updateRow(id: number, field: 'day' | 'grossAmount' | 'discount', value: string) {
+    setDayAmountRows((rows) => rows.map((row) => (row.id === id ? { ...row, [field]: value } : row)))
+  }
+
+  function removeRow(id: number) {
+    setDayAmountRows((rows) => rows.filter((row) => row.id !== id))
+  }
+
+  function addRow() {
+    const id = rowSequence + 1
+    setRowSequence(id)
+    setDayAmountRows((rows) => [...rows, { id, day: '', grossAmount: '', discount: '' }])
+  }
+
+  function rowTotal(row: DayAmountRow): number {
+    const gross = Number(row.grossAmount)
+    const discount = row.discount.trim() === '' ? 0 : Number(row.discount)
+    if (!Number.isFinite(gross) || !Number.isFinite(discount)) return 0
+    return Math.round((gross - discount) * 100) / 100
   }
 
   async function submit(event: FormEvent) {
@@ -758,33 +832,79 @@ function RuleModal({
       setError('El nombre es obligatorio.')
       return
     }
-    const numericAmount = Number(amount)
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setError('Ingresa un monto mayor que cero.')
-      return
-    }
     if (!categoryId) {
       setError('Elige una categoría.')
       return
     }
 
+    const numericAmountInput = Number(amount)
+    if (!usesCustomDays && (!Number.isFinite(numericAmountInput) || numericAmountInput <= 0)) {
+      setError('Ingresa un monto mayor que cero.')
+      return
+    }
+
     let days: number[] = []
     let selectedWeekdays: number[] = []
+    let dayAmounts: { day: number; grossAmount: number; discount: number }[] = []
+    let finalAmount = numericAmountInput
     if (scheduleMode === 'days') {
-      const tokens = daysText
-        .split(/[\s,]+/)
-        .map((token) => token.trim())
-        .filter(Boolean)
-      if (tokens.length === 0) {
-        setError('Escribe al menos un día del mes.')
-        return
+      if (usesCustomDays) {
+        if (dayAmountRows.length === 0) {
+          setError('Agrega al menos un día con su gasto.')
+          return
+        }
+        const seenDays = new Set<number>()
+        const parsedRows: { day: number; grossAmount: number; discount: number }[] = []
+        for (let index = 0; index < dayAmountRows.length; index += 1) {
+          const row = dayAmountRows[index]
+          const day = Number(row.day)
+          if (row.day.trim() === '' || !Number.isInteger(day) || day < 1 || day > 31) {
+            setError(`El día de la fila ${index + 1} debe ser un entero entre 1 y 31.`)
+            return
+          }
+          if (seenDays.has(day)) {
+            setError(`El día ${day} está repetido en los montos por día.`)
+            return
+          }
+          seenDays.add(day)
+          const gross = Number(row.grossAmount)
+          if (row.grossAmount.trim() === '' || !Number.isFinite(gross) || gross <= 0) {
+            setError(`Ingresa un gasto mayor que cero para el día ${day}.`)
+            return
+          }
+          const discount = row.discount.trim() === '' ? 0 : Number(row.discount)
+          if (!Number.isFinite(discount) || discount < 0) {
+            setError(`El descuento del día ${day} no es válido.`)
+            return
+          }
+          if (discount >= gross) {
+            setError(`El descuento del día ${day} debe ser menor que el gasto.`)
+            return
+          }
+          parsedRows.push({ day, grossAmount: gross, discount })
+        }
+        parsedRows.sort((left, right) => left.day - right.day)
+        dayAmounts = parsedRows
+        days = parsedRows.map((item) => item.day)
+        finalAmount =
+          Math.round(parsedRows.reduce((total, item) => total + item.grossAmount - item.discount, 0) * 100) /
+          100
+      } else {
+        const tokens = daysText
+          .split(/[\s,]+/)
+          .map((token) => token.trim())
+          .filter(Boolean)
+        if (tokens.length === 0) {
+          setError('Escribe al menos un día del mes.')
+          return
+        }
+        const parsed = tokens.map(Number)
+        if (parsed.some((value) => !Number.isInteger(value) || value < 1 || value > 31)) {
+          setError('Los días deben ser números enteros entre 1 y 31.')
+          return
+        }
+        days = Array.from(new Set(parsed)).sort((left, right) => left - right)
       }
-      const parsed = tokens.map(Number)
-      if (parsed.some((value) => !Number.isInteger(value) || value < 1 || value > 31)) {
-        setError('Los días deben ser números enteros entre 1 y 31.')
-        return
-      }
-      days = Array.from(new Set(parsed)).sort((left, right) => left - right)
     } else {
       if (weekdays.length === 0) {
         setError('Elige al menos un día de la semana.')
@@ -798,11 +918,12 @@ function RuleModal({
       const payload = {
         name: trimmedName,
         kind,
-        amount: numericAmount,
+        amount: finalAmount,
         categoryId,
         accountId: accountId || null,
         days,
         weekdays: selectedWeekdays,
+        dayAmounts,
       }
       if (rule) {
         await api.updateRecurringRule(rule.id, payload)
@@ -842,19 +963,21 @@ function RuleModal({
               <option value="debt">Cuota de deuda</option>
             </select>
           </label>
-          <label className="field">
-            <span>Monto mensual (US$)</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              step="0.01"
-              placeholder="0.00"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-            />
-          </label>
+          {!usesCustomDays && (
+            <label className="field">
+              <span>Monto mensual (US$)</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0.01"
+                step="0.01"
+                placeholder="0.00"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                required
+              />
+            </label>
+          )}
           <label className="field">
             <span>Categoría</span>
             <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
@@ -904,19 +1027,98 @@ function RuleModal({
 
           {scheduleMode === 'days' ? (
             <>
-              <label className="field span-2">
-                <span>Días del mes (1–31)</span>
+              <label className="inline-check span-2">
                 <input
-                  type="text"
-                  placeholder="Ej. 9, 20, 25"
-                  value={daysText}
-                  onChange={(event) => setDaysText(event.target.value)}
+                  type="checkbox"
+                  checked={customDays}
+                  onChange={(event) => toggleCustomDays(event.target.checked)}
                 />
+                <span>Montos distintos por día (con descuento)</span>
               </label>
-              <p className="hint span-2">
-                Separa los días con coma. El monto se reparte entre las fechas; el día 30 o 31 se ajusta al
-                último día del mes.
-              </p>
+              {customDays ? (
+                <div className="day-amounts span-2">
+                  {dayAmountRows.map((row, index) => (
+                    <div key={row.id} className="day-amount-row">
+                      <label className="field">
+                        <span>Día</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="31"
+                          step="1"
+                          inputMode="numeric"
+                          aria-label={`Día de fila ${index + 1}`}
+                          value={row.day}
+                          onChange={(event) => updateRow(row.id, 'day', event.target.value)}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Gasto (US$)</span>
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Gasto de fila ${index + 1} (US$)`}
+                          value={row.grossAmount}
+                          onChange={(event) => updateRow(row.id, 'grossAmount', event.target.value)}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Descuento (US$)</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Descuento de fila ${index + 1} (US$)`}
+                          value={row.discount}
+                          onChange={(event) => updateRow(row.id, 'discount', event.target.value)}
+                        />
+                      </label>
+                      <div className="day-amount-total">
+                        <span>Total</span>
+                        <strong className="num">{formatMoney(rowTotal(row))}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={`Quitar día de fila ${index + 1}`}
+                        onClick={() => removeRow(row.id)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <div>
+                    <button type="button" className="secondary small" onClick={addRow}>
+                      Agregar día
+                    </button>
+                  </div>
+                  <p className="hint">
+                    El total de cada día es gasto − descuento; el monto mensual de la regla es la suma de los
+                    totales.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <label className="field span-2">
+                    <span>Días del mes (1–31)</span>
+                    <input
+                      type="text"
+                      placeholder="Ej. 9, 20, 25"
+                      value={daysText}
+                      onChange={(event) => setDaysText(event.target.value)}
+                    />
+                  </label>
+                  <p className="hint span-2">
+                    Separa los días con coma. El monto se reparte entre las fechas; el día 30 o 31 se ajusta al
+                    último día del mes.
+                  </p>
+                </>
+              )}
             </>
           ) : (
             <div className="span-2">

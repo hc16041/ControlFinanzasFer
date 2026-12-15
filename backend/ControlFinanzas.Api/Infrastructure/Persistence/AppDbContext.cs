@@ -74,6 +74,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(item => item.Amount).HasPrecision(12, 2);
             entity.Property(item => item.DaysCsv).HasMaxLength(120);
             entity.Property(item => item.WeekdaysCsv).HasMaxLength(40);
+            entity.Property(item => item.DayAmountsJson).HasMaxLength(4000);
             entity.HasOne(item => item.Category)
                 .WithMany()
                 .HasForeignKey(item => item.CategoryId)

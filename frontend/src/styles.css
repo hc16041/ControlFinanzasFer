@@ -2127,6 +2127,67 @@ section {
   cursor: pointer;
 }
 
+.day-amounts {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.day-amount-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) 100px 38px;
+  gap: 8px;
+  align-items: end;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.day-amount-row .field {
+  min-width: 0;
+}
+
+.day-amount-row .field > span {
+  font-size: 12.5px;
+}
+
+.day-amount-total {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--mut);
+}
+
+.day-amount-total > span {
+  font-weight: 500;
+}
+
+.day-amount-total strong {
+  color: var(--ink);
+  font-size: 13.5px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .day-amount-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .day-amount-total {
+    grid-column: 1;
+  }
+
+  .day-amount-row .icon-btn {
+    grid-column: 2;
+    justify-self: end;
+    align-self: end;
+  }
+}
+
 /* Responsive */
 
 @media (max-width: 900px) {

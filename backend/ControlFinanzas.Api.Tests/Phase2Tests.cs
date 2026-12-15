@@ -97,15 +97,31 @@ public sealed class Phase2Tests
         Assert.Equal(5, rules.Count(rule => rule.Kind == "debt"));
         var gasolina = Assert.Single(rules.Where(rule => rule.Name == "Gasolina"));
         Assert.Equal([9, 20, 25], gasolina.Days);
+        Assert.Equal(98.90m, gasolina.Amount);
+        Assert.Equal(3, gasolina.DayAmounts.Count);
+        Assert.Equal([9, 20, 25], gasolina.DayAmounts.Select(item => item.Day).ToArray());
+        Assert.Equal([35m, 40m, 40m], gasolina.DayAmounts.Select(item => item.GrossAmount).ToArray());
+        Assert.Equal([2.10m, 4m, 10m], gasolina.DayAmounts.Select(item => item.Discount).ToArray());
+        Assert.Equal([32.90m, 36m, 30m], gasolina.DayAmounts.Select(item => item.Total).ToArray());
         var comida = Assert.Single(rules.Where(rule => rule.Name == "Comida"));
         Assert.Equal([2, 4], comida.Weekdays);
+        Assert.Empty(comida.DayAmounts);
 
         var calendar = await ReadOkAsync<CalendarDto>(await client.GetAsync(
             "/api/calendar?from=2026-12-01&to=2027-12-31"));
-        Assert.Equal(575m, calendar.FixedTotal);
+        Assert.Equal(573.90m, calendar.FixedTotal);
         Assert.Equal(647.87m, calendar.DebtTotal);
-        Assert.Equal(1222.87m, calendar.MonthlyCommitment);
-        Assert.Equal(3, calendar.Events.Count(item => item.Name == "Gasolina" && item.Date.Year == 2026 && item.Date.Month == 12));
+        Assert.Equal(1221.77m, calendar.MonthlyCommitment);
+        var decemberGasolina = calendar.Events
+            .Where(item => item.Name == "Gasolina" && item.Date.Year == 2026 && item.Date.Month == 12)
+            .OrderBy(item => item.Date)
+            .ToList();
+        Assert.Equal([9, 20, 25], decemberGasolina.Select(item => item.Date.Day).ToArray());
+        Assert.Equal([32.90m, 36m, 30m], decemberGasolina.Select(item => item.Amount).ToArray());
+        Assert.Contains("gasto 35,00 US$", decemberGasolina[0].Detail);
+        Assert.Contains("descuento 2,10 US$", decemberGasolina[0].Detail);
+        Assert.Contains("gasto 40,00 US$", decemberGasolina[2].Detail);
+        Assert.Contains("descuento 10,00 US$", decemberGasolina[2].Detail);
         Assert.Contains(calendar.Events, item => item.Name == "Pago BAC" && item.Type == "cardPayment" && item.Date == new DateOnly(2026, 12, 25));
         Assert.Contains(calendar.Events, item => item.Name == "Corte BAC" && item.Type == "cardCutoff" && item.Date == new DateOnly(2026, 12, 3));
     }
@@ -209,6 +225,91 @@ public sealed class Phase2Tests
             await client.PostAsJsonAsync("/api/recurring-rules", new { name = "X", kind = "other", amount = 10m, categoryId = expense.Id, days = new[] { 5 } }),
             HttpStatusCode.BadRequest,
             "INVALID_RULE_KIND");
+    }
+
+    [Fact]
+    public async Task Recurring_rule_supports_per_day_gross_and_discount_amounts()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+        var transport = await CreateCategoryAsync(client, "Transporte", "expense");
+
+        var create = await ReadOkAsync<RecurringRuleDto>(await client.PostAsJsonAsync("/api/recurring-rules", new
+        {
+            name = "Gasolina",
+            kind = "expense",
+            categoryId = transport.Id,
+            dayAmounts = new[]
+            {
+                new { day = 20, grossAmount = 40m, discount = 4m },
+                new { day = 9, grossAmount = 35m, discount = 2.1m },
+                new { day = 25, grossAmount = 40m, discount = 10m }
+            }
+        }));
+        Assert.Equal(98.90m, create.Amount);
+        Assert.Equal([9, 20, 25], create.Days);
+        Assert.Equal([32.90m, 36m, 30m], create.DayAmounts.Select(item => item.Total).ToArray());
+        Assert.Equal([35m, 40m, 40m], create.DayAmounts.Select(item => item.GrossAmount).ToArray());
+
+        var calendar = await ReadOkAsync<CalendarDto>(await client.GetAsync(
+            "/api/calendar?from=2026-12-01&to=2027-01-31"));
+        var december = calendar.Events.Where(item => item.Name == "Gasolina" && item.Date.Month == 12).OrderBy(item => item.Date).ToList();
+        Assert.Equal([32.90m, 36m, 30m], december.Select(item => item.Amount).ToArray());
+        Assert.Equal("Transporte · gasto 35,00 US$ · descuento 2,10 US$", december[0].Detail);
+        Assert.Equal("Transporte · gasto 40,00 US$ · descuento 10,00 US$", december[2].Detail);
+        Assert.Equal(98.90m, calendar.FixedTotal);
+        var january = calendar.Events.Where(item => item.Name == "Gasolina" && item.Date.Month == 1).OrderBy(item => item.Date).ToList();
+        Assert.Equal([9, 20, 25], january.Select(item => item.Date.Day).ToArray());
+
+        var updated = await ReadOkAsync<RecurringRuleDto>(await client.PutAsJsonAsync(
+            $"/api/recurring-rules/{create.Id}",
+            new
+            {
+                name = "Gasolina",
+                kind = "expense",
+                amount = 100m,
+                categoryId = transport.Id,
+                days = new[] { 9, 20, 25 }
+            }));
+        Assert.Empty(updated.DayAmounts);
+        Assert.Equal(100m, updated.Amount);
+
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Dup", kind = "expense", categoryId = transport.Id,
+                dayAmounts = new[]
+                {
+                    new { day = 9, grossAmount = 10m, discount = 1m },
+                    new { day = 9, grossAmount = 20m, discount = 2m }
+                }
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_SCHEDULE");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Fuera", kind = "expense", categoryId = transport.Id,
+                dayAmounts = new[] { new { day = 32, grossAmount = 10m, discount = 1m } }
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_SCHEDULE");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Dcto", kind = "expense", categoryId = transport.Id,
+                dayAmounts = new[] { new { day = 9, grossAmount = 40m, discount = 40m } }
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_AMOUNT");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Mixto", kind = "expense", categoryId = transport.Id, weekdays = new[] { 2 },
+                dayAmounts = new[] { new { day = 9, grossAmount = 10m, discount = 1m } }
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_SCHEDULE");
     }
 
     [Fact]

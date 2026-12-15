@@ -40,6 +40,7 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
             AccountId = validated.Account?.Id,
             DaysCsv = validated.DaysCsv,
             WeekdaysCsv = validated.WeekdaysCsv,
+            DayAmountsJson = validated.DayAmountsJson,
             CreatedAtUtc = clock.UtcNow
         };
         rule.Category = validated.Category;
@@ -67,6 +68,7 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         rule.Account = validated.Account;
         rule.DaysCsv = validated.DaysCsv;
         rule.WeekdaysCsv = validated.WeekdaysCsv;
+        rule.DayAmountsJson = validated.DayAmountsJson;
         rule.UpdatedAtUtc = clock.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return Map(rule);
@@ -92,7 +94,6 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
     {
         var name = InputText.RequireName(request.Name);
         var kind = EnumText.ParseRecurringRuleKind(request.Kind);
-        var amount = Money.RequirePositive(request.Amount);
 
         if (request.CategoryId is null || request.CategoryId == Guid.Empty)
         {
@@ -124,6 +125,30 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
             }
         }
 
+        var dayAmounts = NormalizeDayAmounts(request.DayAmounts);
+        if (dayAmounts.Count > 0)
+        {
+            if (request.Weekdays is { Length: > 0 })
+            {
+                throw AppException.BadRequest(
+                    "INVALID_SCHEDULE",
+                    "Los montos por día solo aplican a días del mes.");
+            }
+
+            var customDays = dayAmounts.Select(item => item.Day).OrderBy(day => day).ToList();
+            var customAmount = Money.Normalize(dayAmounts.Sum(item => item.Total));
+            return new ValidatedRule(
+                name,
+                kind,
+                customAmount,
+                category,
+                account,
+                string.Join(",", customDays),
+                null,
+                RuleSchedule.SerializeDayAmounts(dayAmounts));
+        }
+
+        var amount = Money.RequirePositive(request.Amount);
         var days = NormalizeNumbers(request.Days, 1, 31, "Los días del mes deben estar entre 1 y 31.");
         var weekdays = NormalizeNumbers(request.Weekdays, 1, 7, "Los días de la semana deben estar entre 1 y 7.");
         if ((days.Count == 0) == (weekdays.Count == 0))
@@ -140,7 +165,64 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
             category,
             account,
             days.Count > 0 ? string.Join(",", days) : null,
-            weekdays.Count > 0 ? string.Join(",", weekdays) : null);
+            weekdays.Count > 0 ? string.Join(",", weekdays) : null,
+            null);
+    }
+
+    private static List<RuleDayAmount> NormalizeDayAmounts(RecurringRuleDayAmountRequest[]? values)
+    {
+        if (values is null || values.Length == 0)
+        {
+            return [];
+        }
+
+        if (values.Length > 31)
+        {
+            throw AppException.BadRequest("INVALID_SCHEDULE", "No puede haber más de 31 días.");
+        }
+
+        var normalized = new List<RuleDayAmount>();
+        var seenDays = new HashSet<int>();
+        foreach (var value in values)
+        {
+            if (value is null || value.Day < 1 || value.Day > 31)
+            {
+                throw AppException.BadRequest(
+                    "INVALID_SCHEDULE",
+                    "Los días del mes deben estar entre 1 y 31.");
+            }
+
+            if (!seenDays.Add(value.Day))
+            {
+                throw AppException.BadRequest(
+                    "INVALID_SCHEDULE",
+                    "No repitas días en los montos por día.");
+            }
+
+            if (value.GrossAmount is null)
+            {
+                throw AppException.BadRequest("INVALID_AMOUNT", "El gasto por día es obligatorio.");
+            }
+
+            var gross = Money.RequirePositive(value.GrossAmount);
+            var discountRaw = value.Discount ?? 0m;
+            if (discountRaw < 0m)
+            {
+                throw AppException.BadRequest("INVALID_AMOUNT", "El descuento no puede ser negativo.");
+            }
+
+            var discount = Money.Normalize(discountRaw);
+            if (discount >= gross)
+            {
+                throw AppException.BadRequest(
+                    "INVALID_AMOUNT",
+                    "El descuento debe ser menor que el gasto.");
+            }
+
+            normalized.Add(new RuleDayAmount(value.Day, gross, discount));
+        }
+
+        return normalized.OrderBy(item => item.Day).ToList();
     }
 
     private static List<int> NormalizeNumbers(int[]? values, int min, int max, string errorMessage)
@@ -170,7 +252,14 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         rule.Account?.Name,
         RuleSchedule.ParseCsv(rule.DaysCsv),
         RuleSchedule.ParseCsv(rule.WeekdaysCsv),
-        rule.IsArchived);
+        rule.IsArchived,
+        RuleSchedule.ParseDayAmounts(rule.DayAmountsJson)
+            .Select(item => new RecurringRuleDayAmountDto(
+                item.Day,
+                item.GrossAmount,
+                item.Discount,
+                item.Total))
+            .ToList());
 
     private sealed record ValidatedRule(
         string Name,
@@ -179,5 +268,6 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         Category Category,
         Account? Account,
         string? DaysCsv,
-        string? WeekdaysCsv);
+        string? WeekdaysCsv,
+        string? DayAmountsJson);
 }

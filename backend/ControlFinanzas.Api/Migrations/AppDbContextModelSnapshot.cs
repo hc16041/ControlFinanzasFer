@@ -198,6 +198,10 @@ namespace ControlFinanzas.Api.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DayAmountsJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("DaysCsv")
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");

@@ -21,6 +21,9 @@ public sealed class RecurringRule
     /// <summary>Comma-separated ISO weekdays (1=Monday .. 7=Sunday). Mutually exclusive with DaysCsv.</summary>
     public string? WeekdaysCsv { get; set; }
 
+    /// <summary>Optional JSON array of per-day gross/discount entries for days-of-month rules.</summary>
+    public string? DayAmountsJson { get; set; }
+
     public bool IsArchived { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }

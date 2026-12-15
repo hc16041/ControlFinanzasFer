@@ -48,9 +48,14 @@ export function weekdaysLabel(weekdays: number[]): string {
     .join(', ')
 }
 
-export function ruleScheduleLabel(rule: { days: number[]; weekdays: number[] }): string {
+export function ruleScheduleLabel(rule: {
+  days: number[]
+  weekdays: number[]
+  dayAmounts?: { day: number }[]
+}): string {
   if (rule.days.length > 0) {
-    return `Días ${rule.days.slice().sort((left, right) => left - right).join(', ')}`
+    const days = `Días ${rule.days.slice().sort((left, right) => left - right).join(', ')}`
+    return rule.dayAmounts && rule.dayAmounts.length > 0 ? `${days} · montos por día` : days
   }
   if (rule.weekdays.length > 0) {
     const label = weekdaysLabel(rule.weekdays)

@@ -84,6 +84,13 @@ export interface SavingsData {
 
 export type RecurringRuleKind = 'expense' | 'debt'
 
+export interface RecurringRuleDayAmount {
+  day: number
+  grossAmount: number
+  discount: number
+  total: number
+}
+
 export interface RecurringRule {
   id: string
   name: string
@@ -96,6 +103,13 @@ export interface RecurringRule {
   days: number[]
   weekdays: number[]
   isArchived: boolean
+  dayAmounts: RecurringRuleDayAmount[]
+}
+
+export interface RecurringRuleDayAmountInput {
+  day: number
+  grossAmount: number
+  discount: number
 }
 
 export interface RecurringRuleInput {
@@ -106,6 +120,7 @@ export interface RecurringRuleInput {
   accountId?: string | null
   days?: number[]
   weekdays?: number[]
+  dayAmounts?: RecurringRuleDayAmountInput[]
 }
 
 export type CalendarEventType = 'expense' | 'debt' | 'cardPayment' | 'cardCutoff'

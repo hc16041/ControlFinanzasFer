@@ -1,3 +1,4 @@
+using ControlFinanzas.Api.Application.Calendar;
 using ControlFinanzas.Api.Application.Common;
 using ControlFinanzas.Api.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -31,24 +32,29 @@ public sealed class DbInitializer(
         ("One", 11, 6)
     ];
 
-    private static readonly (string Name, RecurringRuleKind Kind, decimal Amount, int[]? Days, int[]? Weekdays, string CategoryName)[] DefaultRules =
+    private static readonly (string Name, RecurringRuleKind Kind, decimal Amount, int[]? Days, int[]? Weekdays, string CategoryName, RuleDayAmount[]? DayAmounts)[] DefaultRules =
     [
-        ("Gasolina", RecurringRuleKind.Expense, 100m, [9, 20, 25], null, "Transporte"),
-        ("Comida", RecurringRuleKind.Expense, 50m, null, [2, 4], "Alimentación"),
-        ("Aporte Madre", RecurringRuleKind.Expense, 200m, [15, 30], null, "Otros"),
-        ("Mantenimiento Vehículo", RecurringRuleKind.Expense, 50m, [15], null, "Transporte"),
-        ("Ahorro Empresarial", RecurringRuleKind.Expense, 50m, [30], null, "Ahorro"),
-        ("Internet", RecurringRuleKind.Expense, 33m, [24], null, "Servicios"),
-        ("Luz", RecurringRuleKind.Expense, 35m, [5], null, "Servicios"),
-        ("Internet móvil", RecurringRuleKind.Expense, 13m, [13], null, "Servicios"),
-        ("Gimnasio", RecurringRuleKind.Expense, 30m, [8], null, "Servicios"),
-        ("Spotify", RecurringRuleKind.Expense, 4m, [14], null, "Servicios"),
-        ("opencode", RecurringRuleKind.Expense, 10m, [25], null, "Servicios"),
-        ("Banco Agrícola", RecurringRuleKind.Debt, 240m, [30], null, "Deudas"),
-        ("BAC Préstamo", RecurringRuleKind.Debt, 171m, [3], null, "Deudas"),
-        ("BAC Extra", RecurringRuleKind.Debt, 153.30m, [3], null, "Deudas"),
-        ("Cuscatlán Extra 1", RecurringRuleKind.Debt, 57.67m, [19], null, "Deudas"),
-        ("Cuscatlán Extra 2", RecurringRuleKind.Debt, 25.90m, [19], null, "Deudas")
+        ("Gasolina", RecurringRuleKind.Expense, 98.90m, [9, 20, 25], null, "Transporte",
+            [
+                new RuleDayAmount(9, 35m, 2.10m),
+                new RuleDayAmount(20, 40m, 4m),
+                new RuleDayAmount(25, 40m, 10m)
+            ]),
+        ("Comida", RecurringRuleKind.Expense, 50m, null, [2, 4], "Alimentación", null),
+        ("Aporte Madre", RecurringRuleKind.Expense, 200m, [15, 30], null, "Otros", null),
+        ("Mantenimiento Vehículo", RecurringRuleKind.Expense, 50m, [15], null, "Transporte", null),
+        ("Ahorro Empresarial", RecurringRuleKind.Expense, 50m, [30], null, "Ahorro", null),
+        ("Internet", RecurringRuleKind.Expense, 33m, [24], null, "Servicios", null),
+        ("Luz", RecurringRuleKind.Expense, 35m, [5], null, "Servicios", null),
+        ("Internet móvil", RecurringRuleKind.Expense, 13m, [13], null, "Servicios", null),
+        ("Gimnasio", RecurringRuleKind.Expense, 30m, [8], null, "Servicios", null),
+        ("Spotify", RecurringRuleKind.Expense, 4m, [14], null, "Servicios", null),
+        ("opencode", RecurringRuleKind.Expense, 10m, [25], null, "Servicios", null),
+        ("Banco Agrícola", RecurringRuleKind.Debt, 240m, [30], null, "Deudas", null),
+        ("BAC Préstamo", RecurringRuleKind.Debt, 171m, [3], null, "Deudas", null),
+        ("BAC Extra", RecurringRuleKind.Debt, 153.30m, [3], null, "Deudas", null),
+        ("Cuscatlán Extra 1", RecurringRuleKind.Debt, 57.67m, [19], null, "Deudas", null),
+        ("Cuscatlán Extra 2", RecurringRuleKind.Debt, 25.90m, [19], null, "Deudas", null)
     ];
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -145,6 +151,7 @@ public sealed class DbInitializer(
                         CategoryId = category.Id,
                         DaysCsv = rule.Days is { Length: > 0 } ? string.Join(",", rule.Days) : null,
                         WeekdaysCsv = rule.Weekdays is { Length: > 0 } ? string.Join(",", rule.Weekdays) : null,
+                        DayAmountsJson = RuleSchedule.SerializeDayAmounts(rule.DayAmounts),
                         CreatedAtUtc = now
                     });
                 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 
@@ -123,6 +123,11 @@ const recurringRules = [
     days: [9, 20, 25],
     weekdays: [],
     isArchived: false,
+    dayAmounts: [
+      { day: 9, grossAmount: 35, discount: 2.1, total: 32.9 },
+      { day: 20, grossAmount: 40, discount: 4, total: 36 },
+      { day: 25, grossAmount: 40, discount: 10, total: 30 },
+    ],
   },
 ]
 
@@ -292,6 +297,51 @@ describe('App navigation smoke', () => {
     await screen.findByRole('heading', { name: 'Configuración', level: 2 })
     expect((await screen.findAllByText('Banco')).length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Categorías' })).toBeInTheDocument()
+  })
+
+  it('edits per-day gasoline amounts with discount and sends net totals', async () => {
+    window.history.pushState({}, '', '/calendario')
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Calendario de pagos' })
+    fireEvent.click(await screen.findByText('Reglas recurrentes'))
+    const scheduleText = await screen.findByText(/Días 9, 20, 25 · montos por día/)
+    const ruleRow = scheduleText.closest('li')
+    expect(ruleRow).not.toBeNull()
+    fireEvent.click(within(ruleRow as HTMLElement).getByRole('button', { name: 'Editar' }))
+
+    expect(await screen.findByText('Editar regla')).toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: 'Montos distintos por día (con descuento)' }),
+    ).toBeChecked()
+    expect(screen.getByLabelText('Gasto de fila 1 (US$)')).toHaveValue(35)
+    expect(screen.getByLabelText('Descuento de fila 1 (US$)')).toHaveValue(2.1)
+    expect(screen.getByLabelText('Día de fila 3')).toHaveValue(25)
+    expect(screen.getByText('30,00 US$')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Descuento de fila 1 (US$)'), {
+      target: { value: '3' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar regla' }))
+
+    await waitFor(() => {
+      const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+      const call = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input) === '/api/recurring-rules/rule-1' &&
+          (init as RequestInit | undefined)?.method === 'PUT',
+      )
+      expect(call).toBeTruthy()
+      const body = JSON.parse(String((call![1] as RequestInit).body))
+      expect(body).toMatchObject({
+        amount: 98,
+        days: [9, 20, 25],
+        dayAmounts: [
+          { day: 9, grossAmount: 35, discount: 3 },
+          { day: 20, grossAmount: 40, discount: 4 },
+          { day: 25, grossAmount: 40, discount: 10 },
+        ],
+      })
+    })
   })
 
   it('records a savings entry applied to the single active goal without asking for an account', async () => {

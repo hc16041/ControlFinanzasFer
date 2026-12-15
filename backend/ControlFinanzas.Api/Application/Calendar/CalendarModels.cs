@@ -1,6 +1,25 @@
+using System.Text.Json.Serialization;
+using ControlFinanzas.Api.Application.Common;
 using ControlFinanzas.Api.Application.Transactions;
 
 namespace ControlFinanzas.Api.Application.Calendar;
+
+public sealed record RuleDayAmount(int Day, decimal GrossAmount, decimal Discount)
+{
+    [JsonIgnore]
+    public decimal Total => Money.Normalize(GrossAmount - Discount);
+}
+
+public sealed record RecurringRuleDayAmountDto(
+    int Day,
+    decimal GrossAmount,
+    decimal Discount,
+    decimal Total);
+
+public sealed record RecurringRuleDayAmountRequest(
+    int Day,
+    decimal? GrossAmount,
+    decimal? Discount);
 
 public sealed record RecurringRuleDto(
     Guid Id,
@@ -13,7 +32,8 @@ public sealed record RecurringRuleDto(
     string? AccountName,
     int[] Days,
     int[] Weekdays,
-    bool IsArchived);
+    bool IsArchived,
+    IReadOnlyList<RecurringRuleDayAmountDto> DayAmounts);
 
 public sealed record RecurringRuleRequest(
     string? Name,
@@ -22,7 +42,8 @@ public sealed record RecurringRuleRequest(
     Guid? CategoryId,
     Guid? AccountId,
     int[]? Days,
-    int[]? Weekdays);
+    int[]? Weekdays,
+    RecurringRuleDayAmountRequest[]? DayAmounts);
 
 public sealed record CalendarEventDto(
     DateOnly Date,
