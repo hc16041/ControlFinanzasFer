@@ -20,11 +20,11 @@
 
 ## Tasks
 
-- T1 | S1, S2, S3 | inline | Scaffold repo, solución .NET, EF Core SQLite + migraciones, auth cookie, health, seed | pending
-- T2 | S4, S5, S6, S7 | inline | Servicios y endpoints backend (accounts, categories, transactions, adjustments, budgets, savings) + tests | pending
-- T3 | S9, S2, S3 | inline | Frontend base (Vite, estilos, auth, layout/nav), Movimientos y Configuración + tests | pending
-- T4 | S5, S6, S7, S9 | inline | Pantallas Presupuesto, Tarjetas y Ahorro + tests | pending
-- T5 | S8, S10, S11 | inline | Pantalla Calendario, README, scripts, Dockerfile, verificación final | pending
+- T1 | S1, S2, S3 | inline | done | `0e97f30` (backend scaffold, EF migrations, cookie auth, health, seed, tests)
+- T2 | S4, S5, S6, S7 | inline | done | `0e97f30` (accounts, categories, transactions, adjustments, budgets, savings + tests)
+- T3 | S9, S2, S3 | inline | done | `f08ff3a` (frontend base, auth, layout/nav, Movimientos, Configuración, tests)
+- T4 | S5, S6, S7, S9 | inline | done | `f08ff3a` (Presupuesto, Tarjetas, Ahorro pages + tests)
+- T5 | S8, S10, S11 | inline | done | `bd6ea73` (Calendario, README, scripts, Docker, verificación)
 
 ## Log
 
@@ -49,3 +49,13 @@ por lo demas me parece todo bien
 - Decisión: ajuste manual = movimiento `adjustment` por diferencia contra el saldo objetivo (deja rastro, saldos siguen derivados).
 - Decisión: ahorro = cuenta única `savings` con entradas/salidas vía transferencias desde/hacia `cash`/`bank`; no afecta presupuesto.
 - Decisión: Fase 1 incluye pantalla Calendario (puerto del HTML con datos actuales y tarjetas desde cuentas); reglas en BD quedan Fase 2.
+
+### L4 — Verificación Fase 1 (2026-12-15)
+
+- Spec escrita en `docs/SPEC.md`; proyecto creado en `/config/workspace/control-finanzas-fer` (repo git propio, rama `feat/fase1-control-finanzas`). `finanzas-personales-sv` y `Calendario de pagos.html` sin cambios.
+- Backend: `dotnet test backend/ControlFinanzas.sln` → 8/8 tests en verde (auth, seed, flujo tarjeta/gasto/pago/ingreso/ajuste/presupuesto, validaciones en español, copia de presupuesto, ahorro, clamp día 31). Build sin warnings.
+- Frontend: `npm test` → 4 archivos / 10 tests en verde (formatos, reglas de calendario, `MovementForm`, navegación de todas las secciones con datos mockeados). `npm run build` OK (43 módulos). `npm run lint` exit 0 (solo warnings de reglas nuevas de React/oxlint).
+- Smoke de API real: `scripts/start-dev.sh`, login con credenciales dev, creación de cuenta bancaria, gasto con tarjeta BAC, presupuesto, entrada a ahorro y lectura de deuda/saldo vía proxy de Vite → OK, sin errores en el log de la API. Base de desarrollo borrada al terminar.
+- Smoke de build de producción: `scripts/build-prod.sh`, ejecución de `dist-server/ControlFinanzas.Api.dll` → `/` y fallback `/movimientos` sirven el SPA, `/api/accounts` sin sesión da 401, login y `/api/accounts` con cookie OK.
+- Smoke de navegador con Playwright no ejecutado en este host: falta `libglib-2.0.so.0` para Chromium (limitación del entorno, no del código). La UI se cubrió con tests de componentes y build.
+- Pendiente Fase 2: calendario conectado a reglas recurrentes en BD + marcar pagos, reportes y metas de ahorro.
