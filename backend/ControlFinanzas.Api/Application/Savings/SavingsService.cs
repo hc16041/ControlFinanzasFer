@@ -1,5 +1,6 @@
 using ControlFinanzas.Api.Application.Accounts;
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Transactions;
 using ControlFinanzas.Api.Domain.Entities;
 using ControlFinanzas.Api.Infrastructure.Persistence;
@@ -11,7 +12,8 @@ public sealed class SavingsService(
     AppDbContext db,
     IClock clock,
     AccountService accounts,
-    TransactionService transactions)
+    TransactionService transactions,
+    SavingsGoalService goals)
 {
     public async Task<SavingsDto> GetAsync(CancellationToken cancellationToken)
     {
@@ -29,50 +31,83 @@ public sealed class SavingsService(
             .ThenByDescending(movement => movement.CreatedAtUtc)
             .Select(TransactionMapper.Map)
             .ToList();
-        return new SavingsDto(
-            accountDto,
-            accountDto.Balance,
-            movements);
+        return new SavingsDto(accountDto, accountDto.Balance, movements);
     }
 
     public async Task<TransactionDto> AddEntryAsync(SavingsEntryRequest request, CancellationToken cancellationToken)
     {
         var savings = await GetSavingsAccountAsync(cancellationToken);
-        var fromAccount = await RequireCounterpartAsync(
-            request.FromAccountId,
-            "La entrada debe salir de una cuenta de efectivo o banco.",
-            cancellationToken);
         var amount = Money.RequirePositive(request.Amount);
-        return await transactions.CreateAsync(
-            new TransactionRequest(
-                "transfer",
+        var date = request.Date ?? clock.Today;
+        var note = InputText.NormalizeNote(request.Note);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var movement = await transactions.CreateAsync(
+                new TransactionRequest(
+                    "savings",
+                    amount,
+                    date,
+                    null,
+                    savings.Id,
+                    null,
+                    note),
+                cancellationToken);
+            await goals.ApplySavingsMovementAsync(
+                request.GoalId,
+                movement.Id,
+                SavingsGoalMovementType.Contribution,
                 amount,
-                request.Date ?? clock.Today,
-                fromAccount.Id,
-                savings.Id,
-                null,
-                request.Note),
-            cancellationToken);
+                date,
+                note,
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return movement;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     public async Task<TransactionDto> WithdrawAsync(SavingsWithdrawalRequest request, CancellationToken cancellationToken)
     {
         var savings = await GetSavingsAccountAsync(cancellationToken);
-        var toAccount = await RequireCounterpartAsync(
-            request.ToAccountId,
-            "La salida debe ir a una cuenta de efectivo o banco.",
-            cancellationToken);
         var amount = Money.RequirePositive(request.Amount);
-        return await transactions.CreateAsync(
-            new TransactionRequest(
-                "transfer",
+        var date = request.Date ?? clock.Today;
+        var note = InputText.NormalizeNote(request.Note);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var movement = await transactions.CreateAsync(
+                new TransactionRequest(
+                    "savings",
+                    amount,
+                    date,
+                    savings.Id,
+                    null,
+                    null,
+                    note),
+                cancellationToken);
+            await goals.ApplySavingsMovementAsync(
+                request.GoalId,
+                movement.Id,
+                SavingsGoalMovementType.Withdrawal,
                 amount,
-                request.Date ?? clock.Today,
-                savings.Id,
-                toAccount.Id,
-                null,
-                request.Note),
-            cancellationToken);
+                date,
+                note,
+                cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return movement;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
 
     private async Task<Account> GetSavingsAccountAsync(CancellationToken cancellationToken)
@@ -80,24 +115,5 @@ public sealed class SavingsService(
         return await db.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(account => account.Type == AccountType.Savings, cancellationToken)
             ?? throw new AppException("SAVINGS_NOT_FOUND", "No existe la cuenta de ahorro.", 500);
-    }
-
-    private async Task<Account> RequireCounterpartAsync(Guid? id, string message, CancellationToken cancellationToken)
-    {
-        if (id is null || id == Guid.Empty)
-        {
-            throw AppException.BadRequest("ACCOUNT_REQUIRED", message);
-        }
-
-        var account = await db.Accounts.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == id.Value, cancellationToken);
-        if (account is null ||
-            account.IsArchived ||
-            (account.Type != AccountType.Cash && account.Type != AccountType.Bank))
-        {
-            throw AppException.BadRequest("INVALID_SAVINGS_ACCOUNT", message);
-        }
-
-        return account;
     }
 }

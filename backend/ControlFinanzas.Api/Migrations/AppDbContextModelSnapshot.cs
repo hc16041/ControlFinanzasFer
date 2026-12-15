@@ -282,6 +282,9 @@ namespace ControlFinanzas.Api.Migrations
                     b.Property<Guid>("GoalId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("MovementId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
@@ -294,6 +297,8 @@ namespace ControlFinanzas.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("GoalId");
+
+                    b.HasIndex("MovementId");
 
                     b.ToTable("savings_goal_movements", (string)null);
                 });

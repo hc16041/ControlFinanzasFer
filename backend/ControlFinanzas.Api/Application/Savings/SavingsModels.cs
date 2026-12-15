@@ -11,11 +11,11 @@ public sealed record SavingsDto(
 public sealed record SavingsEntryRequest(
     decimal? Amount,
     DateOnly? Date,
-    Guid? FromAccountId,
-    string? Note);
+    string? Note,
+    Guid? GoalId);
 
 public sealed record SavingsWithdrawalRequest(
     decimal? Amount,
     DateOnly? Date,
-    Guid? ToAccountId,
-    string? Note);
+    string? Note,
+    Guid? GoalId);

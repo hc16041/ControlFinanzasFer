@@ -218,6 +218,21 @@ export function MovementForm({
         categoryId: null,
         note: note.trim() || null,
       }
+    } else if (type === 'savings') {
+      const savingsAccountId = fromAccountId || toAccountId
+      if (!savingsAccountId) {
+        setError('Elige la cuenta de ahorro.')
+        return
+      }
+      payload = {
+        type,
+        amount: numericAmount,
+        date,
+        fromAccountId: fromAccountId || null,
+        toAccountId: toAccountId || null,
+        categoryId: null,
+        note: note.trim() || null,
+      }
     } else {
       if (!adjustmentAccountId) {
         setError('Elige una cuenta.')
@@ -378,6 +393,13 @@ export function MovementForm({
               ))}
             </select>
           </label>
+        )}
+
+        {type === 'savings' && (
+          <p className="hint span-2">
+            Movimiento de ahorro ({toAccountId ? 'entrada' : 'salida'}). Al guardar se recalcula la
+            meta de ahorro vinculada.
+          </p>
         )}
 
         <label className="field">

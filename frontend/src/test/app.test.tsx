@@ -70,14 +70,15 @@ const expense = {
 const savingsMovement = {
   ...expense,
   id: 'tx-2',
-  type: 'transfer',
+  type: 'savings',
   amount: 100,
-  fromAccountId: 'bank-1',
-  fromAccountName: 'Banco',
+  fromAccountId: null,
+  fromAccountName: null,
   toAccountId: 'savings-1',
   toAccountName: 'Ahorro',
   categoryId: null,
   categoryName: null,
+  note: 'ahorro del mes',
 }
 
 const calendarEvents = [
@@ -189,6 +190,9 @@ describe('App navigation smoke', () => {
         if (url === '/api/savings') {
           return ok({ account: accounts[2], balance: 100, movements: [savingsMovement] })
         }
+        if (url === '/api/savings/entries' || url === '/api/savings/withdrawals') {
+          return ok(savingsMovement)
+        }
         if (url.startsWith('/api/savings-goals')) return ok(savingsGoals)
         if (url.startsWith('/api/recurring-rules')) return ok(recurringRules)
         if (url.startsWith('/api/calendar')) {
@@ -288,5 +292,32 @@ describe('App navigation smoke', () => {
     await screen.findByRole('heading', { name: 'Configuración', level: 2 })
     expect((await screen.findAllByText('Banco')).length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Categorías' })).toBeInTheDocument()
+  })
+
+  it('records a savings entry applied to the single active goal without asking for an account', async () => {
+    window.history.pushState({}, '', '/movimientos')
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Movimientos', level: 2 })
+    fireEvent.click(screen.getByRole('link', { name: 'Ahorro' }))
+    await screen.findByRole('heading', { name: 'Ahorro', level: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Entrada' }))
+
+    expect(screen.queryByLabelText('Desde cuenta')).not.toBeInTheDocument()
+    expect(screen.getByText(/Se aplicará automáticamente a la meta «Viaje»/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aportar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retirar' })).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Monto (US$)'), { target: { value: '75' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar entrada' }))
+
+    await waitFor(() => {
+      const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+      const call = fetchMock.mock.calls.find(([input]) => String(input) === '/api/savings/entries')
+      expect(call).toBeTruthy()
+      const body = JSON.parse(String((call![1] as RequestInit).body))
+      expect(body).toMatchObject({ amount: 75, goalId: 'goal-1' })
+      expect(body).not.toHaveProperty('fromAccountId')
+      expect(body).not.toHaveProperty('toAccountId')
+    })
   })
 })

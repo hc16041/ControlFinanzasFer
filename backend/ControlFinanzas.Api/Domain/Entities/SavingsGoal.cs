@@ -23,6 +23,7 @@ public sealed class SavingsGoalMovement
 {
     public Guid Id { get; set; }
     public Guid GoalId { get; set; }
+    public Guid? MovementId { get; set; }
     public SavingsGoalMovementType Type { get; set; }
     public decimal Amount { get; set; }
     public DateOnly Date { get; set; }

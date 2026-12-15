@@ -12,7 +12,7 @@ export class ApiError extends Error {
 
 export type AccountType = 'cash' | 'bank' | 'card' | 'savings'
 export type CategoryKind = 'expense' | 'income'
-export type TransactionType = 'expense' | 'income' | 'transfer' | 'adjustment'
+export type TransactionType = 'expense' | 'income' | 'transfer' | 'adjustment' | 'savings'
 
 export interface Account {
   id: string
@@ -341,9 +341,9 @@ export const api = {
     }),
 
   getSavings: () => request<SavingsData>('/api/savings'),
-  addSavingsEntry: (input: { amount: number; date: string; fromAccountId: string; note?: string }) =>
+  addSavingsEntry: (input: { amount: number; date: string; note?: string; goalId?: string }) =>
     request<Transaction>('/api/savings/entries', { method: 'POST', body: jsonBody(input) }),
-  withdrawSavings: (input: { amount: number; date: string; toAccountId: string; note?: string }) =>
+  withdrawSavings: (input: { amount: number; date: string; note?: string; goalId?: string }) =>
     request<Transaction>('/api/savings/withdrawals', { method: 'POST', body: jsonBody(input) }),
 
   getRecurringRules: (includeArchived = false) =>

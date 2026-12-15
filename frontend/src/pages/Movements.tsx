@@ -198,6 +198,7 @@ export function Movements() {
               <option value="income">Ingreso</option>
               <option value="transfer">Transferencia</option>
               <option value="adjustment">Ajuste</option>
+              <option value="savings">Ahorro</option>
             </select>
           </label>
           {hasFilters && (

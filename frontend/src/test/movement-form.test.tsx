@@ -127,4 +127,67 @@ describe('MovementForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Elige una categoría.')
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('edits a savings movement preserving its savings-side account', async () => {
+    const savingsAccount: Account = {
+      id: 'savings-1',
+      name: 'Ahorro',
+      type: 'savings',
+      balance: 100,
+      creditLimit: null,
+      cutoffDay: null,
+      dueDay: null,
+      isArchived: false,
+      debt: null,
+      availableCredit: null,
+      nextCutoffDate: null,
+      nextDueDate: null,
+    }
+    const movement = makeTransaction({
+      id: 'tx-savings',
+      type: 'savings',
+      amount: 100,
+      fromAccountId: null,
+      fromAccountName: null,
+      toAccountId: 'savings-1',
+      toAccountName: 'Ahorro',
+      categoryId: null,
+      categoryName: null,
+      note: 'ahorro del mes',
+    })
+    const onSaved = vi.fn()
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ...movement, amount: 120 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <MovementForm
+        accounts={[...accounts, savingsAccount]}
+        categories={categories}
+        editing={movement}
+        onSaved={onSaved}
+      />,
+    )
+    expect(screen.getByText('Ahorro')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Monto (US$)'), { target: { value: '120' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/transactions/tx-savings',
+      expect.objectContaining({ method: 'PUT' }),
+    )
+    const requestInit = fetchMock.mock.calls[0][1] as RequestInit
+    expect(JSON.parse(String(requestInit.body))).toMatchObject({
+      type: 'savings',
+      amount: 120,
+      fromAccountId: null,
+      toAccountId: 'savings-1',
+      categoryId: null,
+    })
+  })
 })

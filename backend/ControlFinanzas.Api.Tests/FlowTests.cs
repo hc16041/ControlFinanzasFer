@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using ControlFinanzas.Api.Application.Accounts;
 using ControlFinanzas.Api.Application.Budgets;
 using ControlFinanzas.Api.Application.Categories;
+using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Savings;
 using ControlFinanzas.Api.Application.Transactions;
 
@@ -427,7 +428,7 @@ public sealed class FlowTests
         using var client = await factory.CreateAuthenticatedClientAsync();
 
         var bank = await CreateAccountAsync(client, "Banco", "bank", initialAmount: 500m);
-        var card = await CreateAccountAsync(client, "Tarjeta", "card");
+        await CreateAccountAsync(client, "Tarjeta", "card");
         var category = await CreateCategoryAsync(client, "Comida", "expense");
         await ReadOkAsync<BudgetItemDto>(await client.PutAsJsonAsync("/api/budgets", new
         {
@@ -440,36 +441,29 @@ public sealed class FlowTests
 
         var entry = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/entries", new
         {
-            amount = 100m, date = "2026-12-05", fromAccountId = bank.Id, note = "primer ahorro"
+            amount = 100m, date = "2026-12-05", note = "primer ahorro"
         }));
-        Assert.Equal("transfer", entry.Type);
-        Assert.Equal(bank.Id, entry.FromAccountId);
+        Assert.Equal("savings", entry.Type);
+        Assert.Null(entry.FromAccountId);
         Assert.Equal(initial.Account.Id, entry.ToAccountId);
+        Assert.Equal("Ahorro", entry.ToAccountName);
 
         var afterEntry = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
         Assert.Equal(100m, afterEntry.Balance);
-        Assert.Equal(400m, Assert.Single((await ReadOkAsync<List<AccountDto>>(await client.GetAsync("/api/accounts"))).Where(a => a.Id == bank.Id)).Balance);
-
-        await AssertErrorAsync(
-            await client.PostAsJsonAsync("/api/savings/entries", new
-            {
-                amount = 10m, date = "2026-12-05", fromAccountId = card.Id
-            }),
-            HttpStatusCode.BadRequest,
-            "INVALID_SAVINGS_ACCOUNT");
+        Assert.Equal(500m, Assert.Single((await ReadOkAsync<List<AccountDto>>(await client.GetAsync("/api/accounts"))).Where(a => a.Id == bank.Id)).Balance);
 
         var withdrawal = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/withdrawals", new
         {
-            amount = 30m, date = "2026-12-06", toAccountId = bank.Id, note = "retiro"
+            amount = 30m, date = "2026-12-06", note = "retiro"
         }));
-        Assert.Equal("transfer", withdrawal.Type);
+        Assert.Equal("savings", withdrawal.Type);
         Assert.Equal(initial.Account.Id, withdrawal.FromAccountId);
-        Assert.Equal(bank.Id, withdrawal.ToAccountId);
+        Assert.Null(withdrawal.ToAccountId);
 
         var afterWithdrawal = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
         Assert.Equal(70m, afterWithdrawal.Balance);
         Assert.Equal(2, afterWithdrawal.Movements.Count);
-        Assert.Equal(430m, Assert.Single((await ReadOkAsync<List<AccountDto>>(await client.GetAsync("/api/accounts"))).Where(a => a.Id == bank.Id)).Balance);
+        Assert.Equal(500m, Assert.Single((await ReadOkAsync<List<AccountDto>>(await client.GetAsync("/api/accounts"))).Where(a => a.Id == bank.Id)).Balance);
 
         var transactions = await ReadOkAsync<TransactionListDto>(
             await client.GetAsync("/api/transactions?from=2026-12-01&to=2026-12-31"));
@@ -493,6 +487,140 @@ public sealed class FlowTests
         var final = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
         Assert.Equal(3, final.Movements.Count);
         Assert.Equal(80m, final.Balance);
+    }
+
+    [Fact]
+    public async Task Savings_entry_and_withdrawal_auto_update_single_active_goal_and_reconcile_on_edit_delete()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+
+        var goal = await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync("/api/savings-goals", new
+        {
+            name = "Ahorro Por Inercia",
+            targetAmount = 500m
+        }));
+        var savings = await ReadOkAsync<SavingsDto>(await client.GetAsync("/api/savings"));
+
+        var entry = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/entries", new
+        {
+            amount = 100m, date = "2026-12-05", note = "ahorro del mes"
+        }));
+        var afterEntry = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(100m, afterEntry.SavedAmount);
+        Assert.Equal(400m, afterEntry.Remaining);
+        var contribution = Assert.Single(afterEntry.Movements);
+        Assert.Equal("contribution", contribution.Type);
+        Assert.Equal(100m, contribution.Amount);
+        Assert.Equal("ahorro del mes", contribution.Note);
+
+        var withdrawal = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/withdrawals", new
+        {
+            amount = 30m, date = "2026-12-06", note = "retiro"
+        }));
+        var afterWithdrawal = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(70m, afterWithdrawal.SavedAmount);
+        Assert.Equal(2, afterWithdrawal.Movements.Count);
+        Assert.Equal("withdrawal", afterWithdrawal.Movements[0].Type);
+        Assert.Equal(30m, afterWithdrawal.Movements[0].Amount);
+
+        // Editing a savings movement recalculates the linked goal movement instead of duplicating it.
+        var updatedEntry = await ReadOkAsync<TransactionDto>(await client.PutAsJsonAsync(
+            $"/api/transactions/{entry.Id}",
+            new
+            {
+                type = "savings",
+                amount = 120m,
+                date = "2026-12-05",
+                fromAccountId = (Guid?)null,
+                toAccountId = savings.Account.Id,
+                categoryId = (Guid?)null,
+                note = "ahorro corregido"
+            }));
+        Assert.Equal(120m, updatedEntry.Amount);
+        var afterEdit = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(90m, afterEdit.SavedAmount);
+        Assert.Equal(2, afterEdit.Movements.Count);
+
+        // Editing a withdrawal updates its amount too.
+        await ReadOkAsync<TransactionDto>(await client.PutAsJsonAsync(
+            $"/api/transactions/{withdrawal.Id}",
+            new
+            {
+                type = "savings",
+                amount = 45m,
+                date = "2026-12-06",
+                fromAccountId = savings.Account.Id,
+                toAccountId = (Guid?)null,
+                categoryId = (Guid?)null,
+                note = "retiro corregido"
+            }));
+        var afterWithdrawalEdit = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(75m, afterWithdrawalEdit.SavedAmount);
+
+        // A withdrawal larger than the goal savings floors the goal at zero.
+        await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/withdrawals", new
+        {
+            amount = 200m, date = "2026-12-07"
+        }));
+        var floored = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(0m, floored.SavedAmount);
+        Assert.Equal(500m, floored.Remaining);
+
+        // Deleting a savings movement removes its goal link and recalculates the goal savings.
+        await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/entries", new
+        {
+            amount = 50m, date = "2026-12-08"
+        }));
+        var afterSecondEntry = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(50m, afterSecondEntry.SavedAmount);
+
+        var deleteResponse = await client.DeleteAsync($"/api/transactions/{entry.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+        var afterDelete = Assert.Single(await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals")));
+        Assert.Equal(0m, afterDelete.SavedAmount);
+
+        var deletedEntryList = await ReadOkAsync<TransactionListDto>(
+            await client.GetAsync("/api/transactions?from=2026-12-01&to=2026-12-31&type=savings"));
+        Assert.DoesNotContain(deletedEntryList.Items, item => item.Id == entry.Id);
+    }
+
+    [Fact]
+    public async Task Savings_entry_requires_goal_when_multiple_active_goals_exist()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+
+        var trip = await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync("/api/savings-goals", new
+        {
+            name = "Viaje", targetAmount = 500m
+        }));
+        var emergency = await ReadOkAsync<SavingsGoalDto>(await client.PostAsJsonAsync("/api/savings-goals", new
+        {
+            name = "Emergencias", targetAmount = 300m
+        }));
+
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/savings/entries", new { amount = 50m, date = "2026-12-05" }),
+            HttpStatusCode.BadRequest,
+            "GOAL_REQUIRED");
+
+        var entry = await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/entries", new
+        {
+            amount = 50m, date = "2026-12-05", goalId = emergency.Id
+        }));
+        Assert.Equal("savings", entry.Type);
+        var goals = await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals"));
+        Assert.Equal(0m, Assert.Single(goals.Where(goal => goal.Id == trip.Id)).SavedAmount);
+        Assert.Equal(50m, Assert.Single(goals.Where(goal => goal.Id == emergency.Id)).SavedAmount);
+
+        await ReadOkAsync<TransactionDto>(await client.PostAsJsonAsync("/api/savings/withdrawals", new
+        {
+            amount = 20m, date = "2026-12-06", goalId = emergency.Id
+        }));
+        var afterWithdrawal = await ReadOkAsync<List<SavingsGoalDto>>(await client.GetAsync("/api/savings-goals"));
+        Assert.Equal(30m, Assert.Single(afterWithdrawal.Where(goal => goal.Id == emergency.Id)).SavedAmount);
+        Assert.Equal(0m, Assert.Single(afterWithdrawal.Where(goal => goal.Id == trip.Id)).SavedAmount);
     }
 
     [Fact]

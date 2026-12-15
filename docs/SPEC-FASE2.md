@@ -21,9 +21,10 @@ Continúa la Fase 1 (`docs/SPEC.md`) sin romper sus reglas: un solo libro de mov
 ### 2C. Metas de ahorro
 
 - Metas con nombre, monto objetivo y fecha objetivo opcional.
-- Aportes y retiros manuales por meta con historial; progreso = aportes − retiros.
-- No mueven saldos de cuentas ni afectan presupuesto: es seguimiento de asignación del ahorro.
-- Crear, editar, archivar/reactivar y ver historial.
+- Cada **Entrada** o **Salida** de ahorro se registra como movimiento propio de la cuenta Ahorro (sin cuenta de efectivo/banco contraparte) y se aplica automáticamente a la meta activa: aporte al entrar, retiro al salir. Si hay varias metas activas, se elige la meta en el modal.
+- Progreso = aportes − retiros (nunca menor que cero); historial con movimientos automáticos.
+- No afectan presupuesto, totales de gasto/ingreso ni reportes.
+- Crear, editar, archivar/reactivar y ver historial; editar/eliminar un movimiento de ahorro recalcula la meta vinculada.
 
 ### 2D. Diferido (no se implementa en esta fase)
 
@@ -63,12 +64,16 @@ Reglas:
 ### 2.3 `savings_goals` y `savings_goal_movements`
 
 `SavingsGoal`: Id, Name(80), TargetAmount decimal(12,2) > 0, TargetDate DateOnly?, IsArchived, CreatedAtUtc/UpdatedAtUtc.
-`SavingsGoalMovement`: Id, GoalId (FK cascade), Type (`contribution` \| `withdrawal`), Amount decimal(12,2) > 0, Date DateOnly, Note(500)?, CreatedAtUtc.
+`SavingsGoalMovement`: Id, GoalId (FK cascade), MovementId (Guid?, movimiento `savings` origen), Type (`contribution` \| `withdrawal`), Amount decimal(12,2) > 0, Date DateOnly, Note(500)?, CreatedAtUtc.
 
 Reglas:
 - Nombre único (case-insensitive) entre metas no archivadas.
-- `SavedAmount = suma(contribution) − suma(withdrawal)`; `Remaining = TargetAmount − SavedAmount`; `Progress = SavedAmount / TargetAmount` (número, puede superar 1).
-- Retiro no puede superar `SavedAmount` (`INSUFFICIENT_GOAL_SAVINGS`).
+- `SavedAmount = max(0, suma(contribution) − suma(withdrawal))`; `Remaining = TargetAmount − SavedAmount`; `Progress = SavedAmount / TargetAmount` (número, puede superar 1).
+- Retiro manual no puede superar `SavedAmount` (`INSUFFICIENT_GOAL_SAVINGS`). Los retiros automáticos desde Ahorro se limitan a lo ahorrado en la meta.
+- Movimientos de ahorro usan el tipo `savings` de un solo lado de la cuenta Ahorro (`ToAccountId` en entrada, `FromAccountId` en salida); no requieren cuenta contraparte ni afectan otras cuentas, presupuesto o reportes.
+- Con una sola meta activa, la entrada/salida se vincula automáticamente; con varias activas, `goalId` es obligatorio (`GOAL_REQUIRED`); sin metas activas solo mueve el saldo.
+- Editar o eliminar un movimiento `savings` recalcula/revierte su `SavingsGoalMovement` vinculado.
+- Migración: los `Transfer` históricos entre una cuenta y Ahorro pasan a `savings` de un solo lado; no se crean aportes históricos nuevos.
 - Fecha por defecto hoy; nota opcional.
 - Archivar/restaurar; no afecta cuentas, presupuesto ni reportes.
 
@@ -139,24 +144,26 @@ Todas requieren sesión.
   - `payments` = transferencias del mes con destino en la tarjeta.
   - `debt`, `creditLimit`, `availableCredit` = valores actuales de la cuenta.
 
-### Metas de ahorro
+### Ahorro y metas
 
+- `GET /api/savings` → `{ account, balance, movements[] }` con movimientos `savings` y ajustes de la cuenta Ahorro.
+- `POST /api/savings/entries` y `/withdrawals` `{ amount, date?, note?, goalId? }` → `TransactionDto` creado; actualizan saldo de Ahorro y meta vinculada.
 - `GET /api/savings-goals?includeArchived=false` → `SavingsGoalDto[]` con `savedAmount`, `remaining`, `progress`, `movements[]`.
 - `POST /api/savings-goals` `{ name, targetAmount, targetDate? }`; `PUT /api/savings-goals/{id}` mismo cuerpo.
 - `POST /api/savings-goals/{id}/archive` y `/restore`.
-- `POST /api/savings-goals/{id}/contributions` y `/withdrawals` `{ amount, date?, note? }` → `SavingsGoalDto` actualizado.
+- `POST /api/savings-goals/{id}/contributions` y `/withdrawals` `{ amount, date?, note? }` → `SavingsGoalDto` actualizado (compatibilidad; la UI ya no los usa).
 
 ## 5. UI
 
 - Navegación: Movimientos, Presupuesto, Tarjetas, Ahorro, Calendario, **Reportes**, Configuración.
 - **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana).
 - **Reportes** (`/reportes`): selector de mes; tarjetas de totales; tabla de gasto por categoría con mes anterior, variación y botón Exportar CSV; evolución mensual (12 meses) con ingresos/gastos/neto; tabla de tarjetas del mes.
-- **Ahorro**: además de saldo y movimientos, sección **Metas de ahorro** con progreso, aportar, retirar, historial, editar, archivar/reactivar y ver archivadas.
+- **Ahorro**: saldo y movimientos propios; Entrada/Salida sin selector de cuenta (con selector de meta si hay varias activas) y actualización automática de la meta; sección **Metas de ahorro** con progreso, historial, editar, archivar/reactivar y ver archivadas.
 
 ## 6. Criterios de aceptación
 
 1. Crear/editar/archivar reglas y ver el calendario actualizado sin tocar código; el seed reproduce los totales 575 + 647,87 = 1.222,87.
 2. Registrar un pago desde el calendario crea un gasto visible en Movimientos, suma en el presupuesto del mes y marca la ocurrencia como pagada; no se puede pagar dos veces; borrar el movimiento la desmarca.
 3. Reportes de resumen, evolución y tarjetas calculan bien con datos de varios meses; transferencias y ajustes no ensucian gastos/ingresos.
-4. Metas de ahorro permiten aportar/retirar, validan sobregiro y muestran progreso/historial; archivar/reactivar funciona; no afecta cuentas ni presupuesto.
+4. Entrada/Salida de ahorro no piden cuenta contraparte, mueven solo la cuenta Ahorro y actualizan la meta activa (aporte/retiro); editar o eliminar el movimiento recalcula la meta; archivar/reactivar metas funciona; no afecta otras cuentas, presupuesto ni totales.
 5. Tests backend y frontend verdes; build y lint correctos; Fase 1 sigue funcionando.

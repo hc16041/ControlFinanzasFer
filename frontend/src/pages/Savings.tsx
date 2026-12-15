@@ -1,30 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import {
-  api,
-  errorMessage,
-  type Account,
-  type SavingsData,
-  type SavingsGoal,
-} from '../api/client'
+import { api, errorMessage, type SavingsData, type SavingsGoal } from '../api/client'
 import { Modal } from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { dateShort, formatMoney, todayIso } from '../lib/format'
-import { accountOptionLabel } from '../lib/transactions'
 
 type SavingsModal = 'entry' | 'withdrawal' | null
 type GoalFormState = { mode: 'create' } | { mode: 'edit'; goal: SavingsGoal } | null
-type GoalAmountState = { kind: 'contribution' | 'withdrawal'; goal: SavingsGoal } | null
 
 export function Savings() {
   const { showToast } = useToast()
   const [data, setData] = useState<SavingsData | null>(null)
-  const [accounts, setAccounts] = useState<Account[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [modal, setModal] = useState<SavingsModal>(null)
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(() => todayIso())
-  const [counterpartId, setCounterpartId] = useState('')
+  const [goalId, setGoalId] = useState('')
   const [note, setNote] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -33,8 +24,9 @@ export function Savings() {
   const [goals, setGoals] = useState<SavingsGoal[]>([])
   const [showArchivedGoals, setShowArchivedGoals] = useState(false)
   const [goalForm, setGoalForm] = useState<GoalFormState>(null)
-  const [goalAmount, setGoalAmount] = useState<GoalAmountState>(null)
   const [goalHistory, setGoalHistory] = useState<SavingsGoal | null>(null)
+
+  const activeGoals = goals.filter((goal) => !goal.isArchived)
 
   const reload = useCallback(() => setReloadKey((value) => value + 1), [])
 
@@ -42,11 +34,11 @@ export function Savings() {
     let active = true
     setLoading(true)
     setError(null)
-    Promise.all([api.getSavings(), api.getAccounts()])
-      .then(([savingsData, accountData]) => {
+    api
+      .getSavings()
+      .then((savingsData) => {
         if (active) {
           setData(savingsData)
-          setAccounts(accountData)
         }
       })
       .catch((err) => {
@@ -78,15 +70,11 @@ export function Savings() {
     }
   }, [reloadKey, showArchivedGoals, showToast])
 
-  const counterpartAccounts = accounts.filter(
-    (account) => !account.isArchived && (account.type === 'cash' || account.type === 'bank'),
-  )
-
   function openModal(kind: Exclude<SavingsModal, null>) {
     setModal(kind)
     setAmount('')
     setDate(todayIso())
-    setCounterpartId(counterpartAccounts[0]?.id ?? '')
+    setGoalId(activeGoals.length === 1 ? activeGoals[0].id : '')
     setNote('')
     setFormError(null)
   }
@@ -100,31 +88,28 @@ export function Savings() {
       setFormError('Ingresa un monto mayor que cero.')
       return
     }
-    if (!counterpartId) {
-      setFormError('Elige una cuenta de efectivo o banco.')
-      return
-    }
     if (!date) {
       setFormError('La fecha es obligatoria.')
       return
     }
+    const selectedGoalId = activeGoals.some((goal) => goal.id === goalId) ? goalId : undefined
+    if (activeGoals.length > 1 && !selectedGoalId) {
+      setFormError('Elige la meta de ahorro.')
+      return
+    }
     setBusy(true)
     try {
+      const payload = {
+        amount: numeric,
+        date,
+        note: note.trim() || undefined,
+        goalId: selectedGoalId,
+      }
       if (modal === 'entry') {
-        await api.addSavingsEntry({
-          amount: numeric,
-          date,
-          fromAccountId: counterpartId,
-          note: note.trim() || undefined,
-        })
+        await api.addSavingsEntry(payload)
         showToast('Entrada a ahorro registrada.')
       } else {
-        await api.withdrawSavings({
-          amount: numeric,
-          date,
-          toAccountId: counterpartId,
-          note: note.trim() || undefined,
-        })
+        await api.withdrawSavings(payload)
         showToast('Salida de ahorro registrada.')
       }
       setModal(null)
@@ -158,7 +143,9 @@ export function Savings() {
       <div className="page-head">
         <div>
           <h2>Ahorro</h2>
-          <p className="page-sub">Entradas y salidas de tu cuenta de ahorro y seguimiento de metas.</p>
+          <p className="page-sub">
+            Entradas y salidas de tu cuenta de ahorro; cada movimiento actualiza tu meta de ahorro.
+          </p>
         </div>
       </div>
 
@@ -179,22 +166,12 @@ export function Savings() {
             <div>
               <span className="muted">Saldo de ahorro</span>
               <strong className="savings-balance num">{formatMoney(data.balance)}</strong>
-              {counterpartAccounts.length === 0 && (
-                <p className="hint">
-                  Para mover ahorro necesitas al menos una cuenta de efectivo o banco creada en Configuración.
-                </p>
-              )}
             </div>
             <div className="actions">
-              <button type="button" onClick={() => openModal('entry')} disabled={counterpartAccounts.length === 0}>
+              <button type="button" onClick={() => openModal('entry')}>
                 Entrada
               </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => openModal('withdrawal')}
-                disabled={counterpartAccounts.length === 0}
-              >
+              <button type="button" className="secondary" onClick={() => openModal('withdrawal')}>
                 Salida
               </button>
             </div>
@@ -237,7 +214,7 @@ export function Savings() {
                     <li key={movement.id} className="tx-row">
                       <span className={`tx-dot tx-${incoming ? 'income' : 'expense'}`} aria-hidden="true" />
                       <div className="tx-main">
-                        <div className="tx-title">{incoming ? 'Entrada' : 'Salida'}</div>
+                        <div className="tx-title">{incoming ? 'Entrada a ahorro' : 'Salida de ahorro'}</div>
                         <div className="tx-sub muted">
                           <span className="num">{dateShort(movement.date)}</span>
                           {counterpart ? ` · ${incoming ? 'desde' : 'hacia'} ${counterpart}` : ''}
@@ -260,7 +237,7 @@ export function Savings() {
               <div>
                 <h3>Metas de ahorro</h3>
                 <p className="muted">
-                  Seguimiento de lo que asignas a cada meta. No mueve el saldo de la cuenta Ahorro.
+                  Los aportes y retiros se registran automáticamente desde Entrada y Salida de ahorro.
                 </p>
               </div>
               <div className="actions">
@@ -307,25 +284,6 @@ export function Savings() {
                           {goal.targetDate ? ` · para ${dateShort(goal.targetDate)}` : ''}
                         </span>
                         <div className="tx-actions">
-                          {!goal.isArchived && (
-                            <button
-                              type="button"
-                              className="secondary small"
-                              onClick={() => setGoalAmount({ kind: 'contribution', goal })}
-                            >
-                              Aportar
-                            </button>
-                          )}
-                          {!goal.isArchived && (
-                            <button
-                              type="button"
-                              className="secondary small"
-                              onClick={() => setGoalAmount({ kind: 'withdrawal', goal })}
-                              disabled={goal.savedAmount <= 0}
-                            >
-                              Retirar
-                            </button>
-                          )}
                           <button
                             type="button"
                             className="secondary small"
@@ -380,21 +338,33 @@ export function Savings() {
                 />
               </label>
               <label className="field">
-                <span>{modal === 'entry' ? 'Desde cuenta' : 'Hacia cuenta'}</span>
-                <select value={counterpartId} onChange={(event) => setCounterpartId(event.target.value)}>
-                  <option value="">Elige una cuenta</option>
-                  {counterpartAccounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                      {accountOptionLabel(account)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
                 <span>Fecha</span>
                 <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
               </label>
-              <label className="field">
+              {activeGoals.length > 1 && (
+                <label className="field span-2">
+                  <span>Meta de ahorro</span>
+                  <select value={goalId} onChange={(event) => setGoalId(event.target.value)}>
+                    <option value="">Elige una meta</option>
+                    {activeGoals.map((goal) => (
+                      <option key={goal.id} value={goal.id}>
+                        {goal.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {activeGoals.length === 1 && (
+                <p className="hint span-2">
+                  Se aplicará automáticamente a la meta «{activeGoals[0].name}».
+                </p>
+              )}
+              {activeGoals.length === 0 && (
+                <p className="hint span-2">
+                  No hay metas activas; el movimiento solo actualizará el saldo de ahorro.
+                </p>
+              )}
+              <label className="field span-2">
                 <span>Nota (opcional)</span>
                 <input
                   type="text"
@@ -429,19 +399,6 @@ export function Savings() {
           onSaved={() => {
             setGoalForm(null)
             showToast('Meta guardada.')
-            reload()
-          }}
-        />
-      )}
-
-      {goalAmount && (
-        <GoalAmountModal
-          goal={goalAmount.goal}
-          kind={goalAmount.kind}
-          onClose={() => setGoalAmount(null)}
-          onSaved={() => {
-            setGoalAmount(null)
-            showToast(goalAmount.kind === 'contribution' ? 'Aporte registrado.' : 'Retiro registrado.')
             reload()
           }}
         />
@@ -537,7 +494,9 @@ function GoalFormModal({
             />
           </label>
         </div>
-        <p className="hint">Es un seguimiento de asignación: no mueve el saldo de la cuenta Ahorro.</p>
+        <p className="hint">
+          Los aportes y retiros se registran automáticamente desde Entrada y Salida de ahorro.
+        </p>
         {error && (
           <p className="field-error" role="alert">
             {error}
@@ -549,106 +508,6 @@ function GoalFormModal({
           </button>
           <button type="submit" disabled={busy}>
             {busy ? 'Guardando…' : 'Guardar meta'}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
-function GoalAmountModal({
-  goal,
-  kind,
-  onClose,
-  onSaved,
-}: {
-  goal: SavingsGoal
-  kind: 'contribution' | 'withdrawal'
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(() => todayIso())
-  const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setError(null)
-    const numeric = Number(amount)
-    if (!Number.isFinite(numeric) || numeric <= 0) {
-      setError('Ingresa un monto mayor que cero.')
-      return
-    }
-    if (kind === 'withdrawal' && numeric > goal.savedAmount) {
-      setError('No puedes retirar más de lo ahorrado en la meta.')
-      return
-    }
-    setBusy(true)
-    try {
-      const payload = { amount: numeric, date: date || undefined, note: note.trim() || undefined }
-      if (kind === 'contribution') {
-        await api.contributeToGoal(goal.id, payload)
-      } else {
-        await api.withdrawFromGoal(goal.id, payload)
-      }
-      onSaved()
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal
-      title={`${kind === 'contribution' ? 'Aportar a' : 'Retirar de'} ${goal.name}`}
-      onClose={onClose}
-    >
-      <p className="muted">
-        Ahorrado actual: {formatMoney(goal.savedAmount)} de {formatMoney(goal.targetAmount)}.
-      </p>
-      <form onSubmit={submit} noValidate>
-        <div className="form-grid">
-          <label className="field">
-            <span>Monto (US$)</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              step="0.01"
-              placeholder="0.00"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              required
-            />
-          </label>
-          <label className="field">
-            <span>Fecha</span>
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
-          </label>
-          <label className="field span-2">
-            <span>Nota (opcional)</span>
-            <input
-              type="text"
-              maxLength={500}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
-        </div>
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions end">
-          <button type="button" className="secondary" onClick={onClose} disabled={busy}>
-            Cancelar
-          </button>
-          <button type="submit" disabled={busy}>
-            {busy ? 'Guardando…' : kind === 'contribution' ? 'Registrar aporte' : 'Registrar retiro'}
           </button>
         </div>
       </form>

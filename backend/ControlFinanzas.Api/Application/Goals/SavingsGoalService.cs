@@ -68,6 +68,84 @@ public sealed class SavingsGoalService(AppDbContext db, IClock clock)
         return Map(goal);
     }
 
+    public async Task ApplySavingsMovementAsync(
+        Guid? goalId,
+        Guid movementId,
+        SavingsGoalMovementType type,
+        decimal amount,
+        DateOnly date,
+        string? note,
+        CancellationToken cancellationToken,
+        bool allowArchived = false)
+    {
+        SavingsGoal goal;
+        if (goalId is Guid requestedGoalId)
+        {
+            goal = await db.SavingsGoals.FirstOrDefaultAsync(item => item.Id == requestedGoalId, cancellationToken)
+                ?? throw AppException.BadRequest("GOAL_NOT_FOUND", "La meta de ahorro no existe.");
+            if (goal.IsArchived && !allowArchived)
+            {
+                throw AppException.BadRequest("GOAL_ARCHIVED", "La meta está archivada.");
+            }
+        }
+        else
+        {
+            var activeGoalIds = await db.SavingsGoals.AsNoTracking()
+                .Where(item => !item.IsArchived)
+                .Select(item => item.Id)
+                .ToListAsync(cancellationToken);
+            if (activeGoalIds.Count == 0)
+            {
+                return;
+            }
+
+            if (activeGoalIds.Count > 1)
+            {
+                throw AppException.BadRequest("GOAL_REQUIRED", "Elige la meta de ahorro.");
+            }
+
+            goal = await db.SavingsGoals.FirstAsync(item => item.Id == activeGoalIds[0], cancellationToken);
+        }
+
+        var appliedAmount = Money.Normalize(amount);
+        if (type == SavingsGoalMovementType.Withdrawal)
+        {
+            var saved = await ComputeSavedAsync(goal.Id, cancellationToken);
+            if (saved <= 0m)
+            {
+                return;
+            }
+
+            appliedAmount = Math.Min(saved, appliedAmount);
+        }
+
+        var movement = new SavingsGoalMovement
+        {
+            Id = Guid.NewGuid(),
+            GoalId = goal.Id,
+            MovementId = movementId,
+            Type = type,
+            Amount = appliedAmount,
+            Date = date,
+            Note = InputText.NormalizeNote(note)
+                ?? (type == SavingsGoalMovementType.Contribution ? "Aporte desde Ahorro" : "Retiro desde Ahorro"),
+            CreatedAtUtc = clock.UtcNow
+        };
+        db.SavingsGoalMovements.Add(movement);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<decimal> ComputeSavedAsync(Guid goalId, CancellationToken cancellationToken)
+    {
+        var movements = await db.SavingsGoalMovements.AsNoTracking()
+            .Where(movement => movement.GoalId == goalId)
+            .Select(movement => new { movement.Type, movement.Amount })
+            .ToListAsync(cancellationToken);
+        var saved = movements.Sum(movement =>
+            movement.Type == SavingsGoalMovementType.Contribution ? movement.Amount : -movement.Amount);
+        return Math.Max(0m, Money.Normalize(saved));
+    }
+
     public async Task<SavingsGoalDto> AddMovementAsync(
         Guid id,
         SavingsGoalMovementType type,
@@ -133,7 +211,7 @@ public sealed class SavingsGoalService(AppDbContext db, IClock clock)
     {
         var saved = movements.Sum(movement =>
             movement.Type == SavingsGoalMovementType.Contribution ? movement.Amount : -movement.Amount);
-        return Money.Normalize(saved);
+        return Math.Max(0m, Money.Normalize(saved));
     }
 
     private static SavingsGoalDto Map(SavingsGoal goal)

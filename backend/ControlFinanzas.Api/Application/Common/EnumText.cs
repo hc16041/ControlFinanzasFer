@@ -40,6 +40,7 @@ public static class EnumText
         TransactionType.Income => "income",
         TransactionType.Transfer => "transfer",
         TransactionType.Adjustment => "adjustment",
+        TransactionType.Savings => "savings",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 
@@ -72,6 +73,7 @@ public static class EnumText
         "income" => TransactionType.Income,
         "transfer" => TransactionType.Transfer,
         "adjustment" => TransactionType.Adjustment,
+        "savings" => TransactionType.Savings,
         _ => throw AppException.BadRequest("INVALID_TYPE", "Tipo de movimiento inválido.")
     };
 }

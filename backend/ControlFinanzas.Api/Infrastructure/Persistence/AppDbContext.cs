@@ -100,6 +100,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(item => item.Amount).HasPrecision(12, 2);
             entity.Property(item => item.Note).HasMaxLength(500);
             entity.HasIndex(item => item.GoalId);
+            entity.HasIndex(item => item.MovementId);
             entity.HasOne(item => item.Goal)
                 .WithMany(goal => goal.Movements)
                 .HasForeignKey(item => item.GoalId)

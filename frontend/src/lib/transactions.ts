@@ -5,6 +5,7 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   income: 'Ingreso',
   transfer: 'Transferencia',
   adjustment: 'Ajuste',
+  savings: 'Ahorro',
 }
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -22,7 +23,7 @@ export function accountOptionLabel(account: Account): string {
 export function transactionSignedAmount(transaction: Transaction): number | null {
   if (transaction.type === 'expense') return -transaction.amount
   if (transaction.type === 'income') return transaction.amount
-  if (transaction.type === 'adjustment') {
+  if (transaction.type === 'adjustment' || transaction.type === 'savings') {
     return transaction.toAccountId ? transaction.amount : -transaction.amount
   }
   return null
@@ -34,6 +35,9 @@ export function transactionTitle(transaction: Transaction): string {
   if (transaction.type === 'transfer') {
     return `${transaction.fromAccountName ?? '?'} → ${transaction.toAccountName ?? '?'}`
   }
+  if (transaction.type === 'savings') {
+    return transaction.toAccountId ? 'Aporte a la meta' : 'Retiro de la meta'
+  }
   return `Ajuste · ${transaction.toAccountName ?? transaction.fromAccountName ?? 'Cuenta'}`
 }
 
@@ -41,6 +45,10 @@ export function transactionSubtitle(transaction: Transaction): string {
   if (transaction.type === 'expense') return transaction.fromAccountName ?? ''
   if (transaction.type === 'income') return transaction.toAccountName ?? ''
   if (transaction.type === 'transfer') return transaction.note ?? 'Transferencia'
+  if (transaction.type === 'savings') {
+    const account = transaction.toAccountName ?? transaction.fromAccountName ?? 'Ahorro'
+    return transaction.note ? `${account} · ${transaction.note}` : account
+  }
   return transaction.note ?? 'Ajuste manual'
 }
 

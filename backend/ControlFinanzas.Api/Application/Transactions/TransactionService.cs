@@ -1,11 +1,12 @@
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Domain.Entities;
 using ControlFinanzas.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace ControlFinanzas.Api.Application.Transactions;
 
-public sealed class TransactionService(AppDbContext db, IClock clock)
+public sealed class TransactionService(AppDbContext db, IClock clock, SavingsGoalService goals)
 {
     public async Task<TransactionListDto> ListAsync(
         DateOnly? from,
@@ -126,6 +127,13 @@ public sealed class TransactionService(AppDbContext db, IClock clock)
             existing: movement,
             cancellationToken);
 
+        var linkedGoalMovements = movement.Type == TransactionType.Savings
+            ? await db.SavingsGoalMovements
+                .Where(item => item.MovementId == movement.Id)
+                .ToListAsync(cancellationToken)
+            : [];
+        Guid? linkedGoalId = linkedGoalMovements.Count > 0 ? linkedGoalMovements[0].GoalId : null;
+
         movement.Amount = amount;
         movement.Date = date;
         movement.Note = note;
@@ -137,14 +145,63 @@ public sealed class TransactionService(AppDbContext db, IClock clock)
         movement.Category = category;
         movement.UpdatedAtUtc = clock.UtcNow;
 
-        await db.SaveChangesAsync(cancellationToken);
-        return TransactionMapper.Map(movement);
+        await using var goalTransaction = linkedGoalId is null
+            ? null
+            : await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            if (linkedGoalMovements.Count > 0)
+            {
+                db.SavingsGoalMovements.RemoveRange(linkedGoalMovements);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+
+            if (linkedGoalId is Guid goalId)
+            {
+                var goalMovementType = movement.ToAccountId is not null
+                    ? SavingsGoalMovementType.Contribution
+                    : SavingsGoalMovementType.Withdrawal;
+                await goals.ApplySavingsMovementAsync(
+                    goalId,
+                    movement.Id,
+                    goalMovementType,
+                    amount,
+                    date,
+                    note,
+                    cancellationToken,
+                    allowArchived: true);
+                await goalTransaction!.CommitAsync(cancellationToken);
+            }
+
+            return TransactionMapper.Map(movement);
+        }
+        catch
+        {
+            if (goalTransaction is not null)
+            {
+                await goalTransaction.RollbackAsync(cancellationToken);
+            }
+
+            throw;
+        }
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         var movement = await db.Movements.FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
             ?? throw AppException.NotFound("El movimiento no existe.");
+        if (movement.Type == TransactionType.Savings)
+        {
+            var linkedGoalMovements = await db.SavingsGoalMovements
+                .Where(item => item.MovementId == movement.Id)
+                .ToListAsync(cancellationToken);
+            if (linkedGoalMovements.Count > 0)
+            {
+                db.SavingsGoalMovements.RemoveRange(linkedGoalMovements);
+            }
+        }
+
         db.Movements.Remove(movement);
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -254,6 +311,48 @@ public sealed class TransactionService(AppDbContext db, IClock clock)
                         "La cuenta no existe.",
                         existing?.ToAccountId,
                         cancellationToken);
+                }
+
+                break;
+
+            case TransactionType.Savings:
+                if (request.CategoryId is not null)
+                {
+                    throw AppException.BadRequest("INVALID_CATEGORY", "Un movimiento de ahorro no lleva categoría.");
+                }
+
+                var hasSavingsFrom = request.FromAccountId is not null;
+                var hasSavingsTo = request.ToAccountId is not null;
+                if (hasSavingsFrom == hasSavingsTo)
+                {
+                    throw AppException.BadRequest(
+                        "INVALID_ACCOUNTS",
+                        "Un movimiento de ahorro debe afectar exactamente la cuenta de ahorro.");
+                }
+
+                if (hasSavingsFrom)
+                {
+                    fromAccount = await RequireAccountAsync(
+                        request.FromAccountId,
+                        "La cuenta no existe.",
+                        existing?.FromAccountId,
+                        cancellationToken);
+                    if (fromAccount.Type != AccountType.Savings)
+                    {
+                        throw AppException.BadRequest("INVALID_ACCOUNTS", "La cuenta debe ser la cuenta de ahorro.");
+                    }
+                }
+                else
+                {
+                    toAccount = await RequireAccountAsync(
+                        request.ToAccountId,
+                        "La cuenta no existe.",
+                        existing?.ToAccountId,
+                        cancellationToken);
+                    if (toAccount.Type != AccountType.Savings)
+                    {
+                        throw AppException.BadRequest("INVALID_ACCOUNTS", "La cuenta debe ser la cuenta de ahorro.");
+                    }
                 }
 
                 break;
