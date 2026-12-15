@@ -39,3 +39,9 @@ otro detalle como en ahorro pedia una cuenta, vaya ya se agrego y todo, se agreg
 - Migración `Phase3SavingsAutoLink` probada sobre DB SQLite en estado Phase2 con 4 transferencias FAE→Ahorro, 1 retiro Ahorro→Banco y 1 transferencia ajena: las 4 entradas y el retiro pasan a `Savings` de un solo lado, la transferencia ajena queda intacta, `Ahorro FAE` queda en 0.
 - Frontend: `npm test` → 10/10; `npm run build` OK; `npm run lint` exit 0 (solo warnings preexistentes). Tests nuevos: modal de Ahorro sin cuenta y con meta única; edición de movimiento `savings` preservando el lado de la cuenta Ahorro.
 - `docs/SPEC-FASE2.md` actualizado (sección 2C, modelo 2.3, endpoints de ahorro/metas, UI y criterio de aceptación 4). No se tocó `styles.css` ni el rediseño visual.
+
+### L4 — Despliegue y verificación en producción (2026-12-15)
+
+- Imagen `control-finanzas-fer:local` reconstruida y contenedor `control-finanzas-fer` recreado en `infra_proxy-net` conservando `/data`, `.env` y DataProtection; estado `healthy`, `/health/ready` OK, HTTPS `200` con assets nuevos (`index-C-mXGY2U.js`, `index-CgEftU_P.css`).
+- Datos productivos tras la migración: `Ahorro FAE` = `0,00 US$` (antes `-200`), `Ahorro` = `200,00 US$`, meta `Ahorro Por Inercia` con `200,00 US$` guardados (se conserva el aporte manual), 4 movimientos históricos convertidos a tipo `savings`.
+- Playwright en producción (sin mutar datos): `/ahorro` muestra saldo 200, solo botones Entrada/Salida y metas con Historial/Editar/Archivar (sin Aportar/Retirar); el modal de Entrada no pide cuenta y muestra «Se aplicará automáticamente a la meta «Ahorro Por Inercia»»; `/movimientos` incluye filtro `savings` y filas «Aporte a la meta · Ahorro» con signo; overflow horizontal 0.
