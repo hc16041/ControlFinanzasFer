@@ -39,3 +39,10 @@ ayudame ajustando esto en el calendario para gasolina: dia-gasto-descuento-total
 - Migración `Phase4GasolineDayAmounts` probada sobre DB SQLite en Phase3 con regla Gasolina 100 días 9,20,25: queda Amount 98.9 y JSON con gasto/descuento.
 - Frontend: `npm test` → 11/11; `npm run build` OK; `npm run lint` exit 0 (sin warnings nuevos). Test nuevo edita filas de Gasolina y verifica payload `dayAmounts` y monto neto 98.
 - Playwright local desktop/móvil: eventos Gasolina con 32,90/36/30 US$ y detalle gasto/descuento, compromiso 1.221,77 US$, modal con 3 filas y totales, sin overflow horizontal. `docs/SPEC-FASE2.md` actualizado.
+
+### L4 — Despliegue y verificación en producción (2026-12-15)
+
+- Imagen `control-finanzas-fer:local` reconstruida y contenedor `control-finanzas-fer` recreado en `infra_proxy-net` conservando `/data`, `.env` y DataProtection; estado `healthy`, `/health/ready` OK, HTTPS `200` con assets nuevos (`index-BPhiUu83.js`, `index-CuZVGTXQ.css`).
+- Regla productiva `Gasolina`: `amount` 98.9, días `[9,20,25]`, `dayAmounts` (9: 35/2.10/32.90; 20: 40/4/36; 25: 40/10/30).
+- Calendario productivo: eventos 9 dic 32.90 (detalle `Transporte · gasto 35,00 US$ · descuento 2,10 US$`), 20 dic 36.00 y 25 dic 30.00; totales fijos 573.90 + deudas 647.87 = compromiso 1,221.77 US$.
+- Playwright en producción (sin mutar datos): calendario muestra la nota dinámica de Gasolina, la regla «Días 9, 20, 25 · montos por día», y el modal de edición abre con las 3 filas (9/35/2.1, 20/40/4, 25/40/10) y totales 32,90 / 36,00 / 30,00; sin overflow horizontal.
