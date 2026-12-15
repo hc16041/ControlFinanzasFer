@@ -1,0 +1,14 @@
+.git
+.github
+**/bin
+**/obj
+**/node_modules
+frontend/dist
+backend/ControlFinanzas.Api/wwwroot
+data
+backups
+dist-server
+*.db
+*.db-shm
+*.db-wal
+*.log

@@ -28,3 +28,6 @@ data/
 
 # Scratch
 *.tmp
+backend/ControlFinanzas.Api/wwwroot/
+dist-server/
+backups/

@@ -170,7 +170,7 @@ Reglas adicionales:
 
 ## 6. Datos iniciales (seed)
 
-Se ejecuta una sola vez al crear la base (si ya hay cuentas o categorías no hace nada; configurable con `Seed:Defaults=false` para pruebas):
+Se ejecuta una sola vez al crear la base (si ya hay cuentas o categorías no hace nada; configurable con `Seed:Defaults=false` para pruebas). La cuenta "Ahorro" se asegura siempre, aunque el seed de categorías/tarjetas esté desactivado:
 
 - Categorías de gasto: Alimentación, Transporte, Servicios, Hogar, Salud, Ocio, Deudas, Ahorro, Otros.
 - Categorías de ingreso: Salario, Negocio, Otros ingresos.
