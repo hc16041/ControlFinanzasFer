@@ -48,6 +48,8 @@ export interface Transaction {
   categoryId: string | null
   categoryName: string | null
   note: string | null
+  recurringRuleId?: string | null
+  occurrenceDate?: string | null
   createdAt: string
 }
 
@@ -78,6 +80,129 @@ export interface SavingsData {
   account: Account
   balance: number
   movements: Transaction[]
+}
+
+export type RecurringRuleKind = 'expense' | 'debt'
+
+export interface RecurringRule {
+  id: string
+  name: string
+  kind: RecurringRuleKind
+  amount: number
+  categoryId: string
+  categoryName: string
+  accountId: string | null
+  accountName: string | null
+  days: number[]
+  weekdays: number[]
+  isArchived: boolean
+}
+
+export interface RecurringRuleInput {
+  name: string
+  kind: RecurringRuleKind
+  amount: number
+  categoryId: string
+  accountId?: string | null
+  days?: number[]
+  weekdays?: number[]
+}
+
+export type CalendarEventType = 'expense' | 'debt' | 'cardPayment' | 'cardCutoff'
+
+export interface CalendarEvent {
+  date: string
+  type: CalendarEventType
+  name: string
+  amount: number | null
+  detail: string
+  recurringRuleId: string | null
+  categoryId: string | null
+  defaultAccountId: string | null
+  cardAccountId: string | null
+  paid: boolean
+  paidTransactionId: string | null
+}
+
+export interface CalendarData {
+  events: CalendarEvent[]
+  fixedTotal: number
+  debtTotal: number
+  monthlyCommitment: number
+}
+
+export interface CategorySpending {
+  categoryId: string
+  categoryName: string
+  amount: number
+  previousAmount: number
+  variation: number
+}
+
+export interface SummaryReport {
+  month: string
+  totalExpenses: number
+  totalIncome: number
+  net: number
+  totalPreviousExpenses: number
+  categories: CategorySpending[]
+}
+
+export interface EvolutionItem {
+  month: string
+  expenses: number
+  income: number
+  net: number
+}
+
+export interface EvolutionReport {
+  items: EvolutionItem[]
+}
+
+export interface CardReportItem {
+  accountId: string
+  name: string
+  debt: number
+  creditLimit: number | null
+  availableCredit: number | null
+  charges: number
+  payments: number
+}
+
+export interface CardsReport {
+  month: string
+  items: CardReportItem[]
+  totalDebt: number
+  totalCharges: number
+  totalPayments: number
+}
+
+export type SavingsGoalMovementType = 'contribution' | 'withdrawal'
+
+export interface SavingsGoalMovement {
+  id: string
+  type: SavingsGoalMovementType
+  amount: number
+  date: string
+  note: string | null
+}
+
+export interface SavingsGoal {
+  id: string
+  name: string
+  targetAmount: number
+  targetDate: string | null
+  savedAmount: number
+  remaining: number
+  progress: number
+  isArchived: boolean
+  movements: SavingsGoalMovement[]
+}
+
+export interface SavingsGoalInput {
+  name: string
+  targetAmount: number
+  targetDate?: string | null
 }
 
 export interface AdjustmentResult {
@@ -220,6 +345,50 @@ export const api = {
     request<Transaction>('/api/savings/entries', { method: 'POST', body: jsonBody(input) }),
   withdrawSavings: (input: { amount: number; date: string; toAccountId: string; note?: string }) =>
     request<Transaction>('/api/savings/withdrawals', { method: 'POST', body: jsonBody(input) }),
+
+  getRecurringRules: (includeArchived = false) =>
+    request<RecurringRule[]>(`/api/recurring-rules${includeArchived ? '?includeArchived=true' : ''}`),
+  createRecurringRule: (input: RecurringRuleInput) =>
+    request<RecurringRule>('/api/recurring-rules', { method: 'POST', body: jsonBody(input) }),
+  updateRecurringRule: (id: string, input: RecurringRuleInput) =>
+    request<RecurringRule>(`/api/recurring-rules/${id}`, { method: 'PUT', body: jsonBody(input) }),
+  archiveRecurringRule: (id: string) =>
+    request<RecurringRule>(`/api/recurring-rules/${id}/archive`, { method: 'POST' }),
+  restoreRecurringRule: (id: string) =>
+    request<RecurringRule>(`/api/recurring-rules/${id}/restore`, { method: 'POST' }),
+  getCalendar: (from: string, to: string) =>
+    request<CalendarData>(`/api/calendar?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  payCalendarOccurrence: (input: {
+    recurringRuleId: string
+    occurrenceDate: string
+    amount: number
+    fromAccountId: string
+    note?: string
+  }) => request<Transaction>('/api/calendar/pay', { method: 'POST', body: jsonBody(input) }),
+
+  getReportSummary: (month: string) =>
+    request<SummaryReport>(`/api/reports/summary?month=${encodeURIComponent(month)}`),
+  getReportEvolution: (to: string, months = 12) =>
+    request<EvolutionReport>(
+      `/api/reports/evolution?to=${encodeURIComponent(to)}&months=${encodeURIComponent(String(months))}`,
+    ),
+  getReportCards: (month: string) =>
+    request<CardsReport>(`/api/reports/cards?month=${encodeURIComponent(month)}`),
+
+  getSavingsGoals: (includeArchived = false) =>
+    request<SavingsGoal[]>(`/api/savings-goals${includeArchived ? '?includeArchived=true' : ''}`),
+  createSavingsGoal: (input: SavingsGoalInput) =>
+    request<SavingsGoal>('/api/savings-goals', { method: 'POST', body: jsonBody(input) }),
+  updateSavingsGoal: (id: string, input: SavingsGoalInput) =>
+    request<SavingsGoal>(`/api/savings-goals/${id}`, { method: 'PUT', body: jsonBody(input) }),
+  archiveSavingsGoal: (id: string) =>
+    request<SavingsGoal>(`/api/savings-goals/${id}/archive`, { method: 'POST' }),
+  restoreSavingsGoal: (id: string) =>
+    request<SavingsGoal>(`/api/savings-goals/${id}/restore`, { method: 'POST' }),
+  contributeToGoal: (id: string, input: { amount: number; date?: string; note?: string }) =>
+    request<SavingsGoal>(`/api/savings-goals/${id}/contributions`, { method: 'POST', body: jsonBody(input) }),
+  withdrawFromGoal: (id: string, input: { amount: number; date?: string; note?: string }) =>
+    request<SavingsGoal>(`/api/savings-goals/${id}/withdrawals`, { method: 'POST', body: jsonBody(input) }),
 }
 
 export function errorMessage(error: unknown): string {

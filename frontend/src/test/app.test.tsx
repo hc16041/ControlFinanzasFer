@@ -80,6 +80,73 @@ const savingsMovement = {
   categoryName: null,
 }
 
+const calendarEvents = [
+  {
+    date: '2026-12-09',
+    type: 'expense',
+    name: 'Gasolina',
+    amount: 33.333333333333336,
+    detail: 'Transporte · parte de 100,00 US$',
+    recurringRuleId: 'rule-1',
+    categoryId: 'cat-food',
+    defaultAccountId: null,
+    cardAccountId: null,
+    paid: false,
+    paidTransactionId: null,
+  },
+  {
+    date: '2026-12-25',
+    type: 'cardPayment',
+    name: 'Pago BAC',
+    amount: null,
+    detail: 'Fecha límite de pago',
+    recurringRuleId: null,
+    categoryId: null,
+    defaultAccountId: null,
+    cardAccountId: 'card-1',
+    paid: false,
+    paidTransactionId: null,
+  },
+]
+
+const recurringRules = [
+  {
+    id: 'rule-1',
+    name: 'Gasolina',
+    kind: 'expense',
+    amount: 100,
+    categoryId: 'cat-food',
+    categoryName: 'Alimentación',
+    accountId: null,
+    accountName: null,
+    days: [9, 20, 25],
+    weekdays: [],
+    isArchived: false,
+  },
+]
+
+const savingsGoals = [
+  {
+    id: 'goal-1',
+    name: 'Viaje',
+    targetAmount: 500,
+    targetDate: null,
+    savedAmount: 100,
+    remaining: 400,
+    progress: 0.2,
+    isArchived: false,
+    movements: [
+      {
+        id: 'goal-mov-1',
+        type: 'contribution',
+        amount: 100,
+        date: '2026-12-05',
+        note: 'inicial',
+      },
+    ],
+  },
+]
+
 function ok(data: unknown): Response {
   return new Response(JSON.stringify(data), {
     status: 200,
@@ -122,6 +189,61 @@ describe('App navigation smoke', () => {
         if (url === '/api/savings') {
           return ok({ account: accounts[2], balance: 100, movements: [savingsMovement] })
         }
+        if (url.startsWith('/api/savings-goals')) return ok(savingsGoals)
+        if (url.startsWith('/api/recurring-rules')) return ok(recurringRules)
+        if (url.startsWith('/api/calendar')) {
+          return ok({
+            events: calendarEvents,
+            fixedTotal: 575,
+            debtTotal: 647.87,
+            monthlyCommitment: 1222.87,
+          })
+        }
+        if (url.startsWith('/api/reports/summary')) {
+          return ok({
+            month: '2026-12',
+            totalExpenses: 50,
+            totalIncome: 100,
+            net: 50,
+            totalPreviousExpenses: 20,
+            categories: [
+              {
+                categoryId: 'cat-food',
+                categoryName: 'Alimentación',
+                amount: 50,
+                previousAmount: 20,
+                variation: 30,
+              },
+            ],
+          })
+        }
+        if (url.startsWith('/api/reports/evolution')) {
+          return ok({
+            items: [
+              { month: '2026-11', expenses: 20, income: 0, net: -20 },
+              { month: '2026-12', expenses: 50, income: 100, net: 50 },
+            ],
+          })
+        }
+        if (url.startsWith('/api/reports/cards')) {
+          return ok({
+            month: '2026-12',
+            items: [
+              {
+                accountId: 'card-1',
+                name: 'BAC',
+                debt: 50,
+                creditLimit: 500,
+                availableCredit: 450,
+                charges: 50,
+                payments: 0,
+              },
+            ],
+            totalDebt: 50,
+            totalCharges: 50,
+            totalPayments: 0,
+          })
+        }
         return ok({})
       }),
     )
@@ -145,11 +267,22 @@ describe('App navigation smoke', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Ahorro' }))
     await screen.findByRole('heading', { name: 'Ahorro', level: 2 })
     await waitFor(() => expect(screen.getAllByText('100,00 US$').length).toBeGreaterThan(0))
+    expect(await screen.findByText('Viaje')).toBeInTheDocument()
+    expect(await screen.findByText(/Faltan 400,00 US\$/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Calendario' }))
     await screen.findByRole('heading', { name: 'Calendario de pagos' })
-    expect(screen.getAllByText(/1222,87 US\$/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Pago BAC/).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/1222,87 US\$/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/Pago BAC/)).length).toBeGreaterThan(0)
+    expect(await screen.findByText('Reglas recurrentes')).toBeInTheDocument()
+    expect((await screen.findAllByText('Gasolina')).length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Reportes' }))
+    await screen.findByRole('heading', { name: 'Reportes', level: 2 })
+    expect((await screen.findAllByText('Alimentación')).length).toBeGreaterThan(0)
+    expect(screen.getByText('Evolución mensual')).toBeInTheDocument()
+    expect(screen.getAllByText('BAC').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Exportar CSV' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Configuración' }))
     await screen.findByRole('heading', { name: 'Configuración', level: 2 })

@@ -1445,6 +1445,229 @@ section {
   max-width: 900px;
 }
 
+/* Phase 2: reports, goals, rule modal */
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+  padding: 9px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.data-table th {
+  color: var(--mut);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.data-table tbody tr:hover {
+  background: var(--card-2);
+}
+
+.data-table tfoot td {
+  font-weight: 600;
+  border-bottom: none;
+  border-top: 1px solid var(--line);
+}
+
+.data-table .num-col {
+  text-align: right;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--mut);
+  align-items: center;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.legend-dot.expense {
+  background: var(--rose);
+}
+
+.legend-dot.income {
+  background: var(--mint);
+}
+
+.evo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.evo-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 120px;
+  gap: 10px;
+  align-items: center;
+}
+
+.evo-month {
+  color: var(--mut);
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.evo-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 5px 6px;
+}
+
+:root.light .evo-bars {
+  background: var(--card-2);
+}
+
+.evo-bar {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  min-width: 2px;
+  transition: width 0.25s ease;
+}
+
+.evo-bar.expense {
+  background: var(--rose);
+}
+
+.evo-bar.income {
+  background: var(--mint);
+}
+
+.evo-net {
+  text-align: right;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.goal-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.goal-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:root.light .goal-card {
+  background: var(--card-2);
+}
+
+.goal-card.archived {
+  opacity: 0.65;
+}
+
+.goal-head,
+.goal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.goal-head span.muted {
+  font-size: 13px;
+}
+
+.goal-foot {
+  font-size: 13px;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--mut);
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.inline-check input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--rose);
+}
+
+.weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.weekday-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+:root.light .weekday-option {
+  background: #fff;
+}
+
+.weekday-option input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  accent-color: var(--rose);
+}
+
+.cal-item-main .cal-pay-btn {
+  margin-top: 6px;
+}
+
+.cal-item-name .badge {
+  font-size: 11px;
+  padding: 1px 7px;
+}
+
 /* Responsive */
 
 @media (max-width: 900px) {

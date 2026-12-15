@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/tarjetas', label: 'Tarjetas' },
   { to: '/ahorro', label: 'Ahorro' },
   { to: '/calendario', label: 'Calendario' },
+  { to: '/reportes', label: 'Reportes' },
   { to: '/configuracion', label: 'Configuración' },
 ]
 

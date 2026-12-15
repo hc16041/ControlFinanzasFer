@@ -7,6 +7,7 @@ import { Calendar } from './pages/Calendar'
 import { Cards } from './pages/Cards'
 import { Login } from './pages/Login'
 import { Movements } from './pages/Movements'
+import { Reports } from './pages/Reports'
 import { Savings } from './pages/Savings'
 import { Settings } from './pages/Settings'
 
@@ -36,6 +37,7 @@ export default function App() {
                 <Route path="/tarjetas" element={<Cards />} />
                 <Route path="/ahorro" element={<Savings />} />
                 <Route path="/calendario" element={<Calendar />} />
+                <Route path="/reportes" element={<Reports />} />
                 <Route path="/configuracion" element={<Settings />} />
               </Route>
             </Route>
