@@ -38,3 +38,13 @@ continua entonces, luego necesito que me hagas el despliegue, para el backend, f
 - La ocurrencia pagada se deriva del movimiento vinculado (`RecurringRuleId` + `OccurrenceDate`), sin tabla extra de estado.
 - Las metas de ahorro son seguimiento de asignación (aportes/retiros) y no mueven cuentas ni presupuesto.
 - Calendario: el backend genera eventos y totales; el frontend solo muestra y permite pagar/administrar reglas.
+
+### L4 — Verificación y despliegue (2026-12-15)
+
+- Backend: `dotnet test backend/ControlFinanzas.sln` → 14/14 tests en verde (8 de Fase 1 + 6 de Fase 2: seed/calendario, reglas y validaciones, pagar ocurrencia y desmarcar al borrar, reportes, metas de ahorro).
+- Frontend: `npm test` → 4 archivos / 8 tests en verde; `npm run build` OK (44 módulos); `npm run lint` exit 0 (solo warnings).
+- Despliegue en VPS (141.148.159.101): imagen Docker `control-finanzas-fer:local` construida; contenedor `control-finanzas-fer` en red `infra_proxy-net`, datos en `/home/ubuntu/apps/control-finanzas-fer/data/control-finanzas.db`, claves de DataProtection persistidas en `/home/ubuntu/apps/control-finanzas-fer/dataprotection`, credenciales en `/home/ubuntu/apps/control-finanzas-fer/.env` (600).
+- DNS: `control-finanzas.ferthl.duckdns.org` resuelve por el wildcard existente `*.ferthl.duckdns.org` → 141.148.159.101 (no hizo falta tocar DuckDNS).
+- HTTPS: NPM proxy host id=19, Let's Encrypt cert id=27 (vence 2027-03-15), SSL forzado HTTP→HTTPS 301.
+- Verificación pública: `/`, `/movimientos` (fallback SPA), `/health`, `/health/ready`, login con cookie `secure; httponly; samesite=lax`, `/api/accounts` (8 cuentas seed), `/api/recurring-rules` (16 reglas), `/api/calendar` (530 eventos, 575 + 647,87 = 1.222,87). Contenedor `healthy`; demás contenedores intactos. Usuario temporal de NPM eliminado.
+- Pendiente: cambio de contraseña/email si el usuario lo pide (se hace actualizando `Auth__PasswordHash`/`Auth__Email` y recreando el contenedor); respaldo programado del archivo SQLite (script en `scripts/backup-sqlite.sh`, requiere cron en el host).
