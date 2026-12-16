@@ -71,28 +71,48 @@ public static class DebtCalculator
         decimal? annualRatePercent,
         DateOnly balanceDate,
         IEnumerable<DebtPayment> payments,
-        DateOnly asOfDate)
+        DateOnly asOfDate,
+        IEnumerable<DebtAdjustment>? adjustments = null)
     {
         var capital = Money.Normalize(initialCapital);
         var accrued = 0m;
         var lastDate = balanceDate;
         var entries = new List<DebtLedgerEntry>();
 
-        var ordered = payments
-            .Where(payment => payment.Date <= asOfDate)
-            .OrderBy(payment => payment.Date)
-            .ThenBy(payment => payment.CreatedAtUtc)
-            .ThenBy(payment => payment.Id)
+        var events = new List<LedgerEvent>();
+        foreach (var payment in payments.Where(payment => payment.Date <= asOfDate))
+        {
+            events.Add(new LedgerEvent(payment.Date, payment.CreatedAtUtc, payment.Id, payment, null));
+        }
+
+        foreach (var adjustment in (adjustments ?? []).Where(adjustment => adjustment.Date <= asOfDate))
+        {
+            events.Add(new LedgerEvent(adjustment.Date, adjustment.CreatedAtUtc, adjustment.Id, null, adjustment));
+        }
+
+        var ordered = events
+            .OrderBy(item => item.Date)
+            .ThenBy(item => item.CreatedAtUtc)
+            .ThenBy(item => item.Id)
             .ToList();
 
-        foreach (var payment in ordered)
+        foreach (var item in ordered)
         {
-            if (payment.Date > lastDate)
+            if (item.Date > lastDate)
             {
-                accrued = Money.Normalize(accrued + AccrueInterest(capital, annualRatePercent, lastDate, payment.Date));
-                lastDate = payment.Date;
+                accrued = Money.Normalize(accrued + AccrueInterest(capital, annualRatePercent, lastDate, item.Date));
+                lastDate = item.Date;
             }
 
+            if (item.Adjustment is not null)
+            {
+                capital = Money.Normalize(item.Adjustment.NewCapital);
+                accrued = Money.Normalize(item.Adjustment.NewAccruedInterest);
+                lastDate = item.Date;
+                continue;
+            }
+
+            var payment = item.Payment!;
             var amount = Money.Normalize(payment.Amount);
             var toInterest = Math.Min(amount, accrued);
             accrued = Money.Normalize(accrued - toInterest);
@@ -123,6 +143,13 @@ public static class DebtCalculator
             Money.Normalize(capital + accrued),
             entries);
     }
+
+    private sealed record LedgerEvent(
+        DateOnly Date,
+        DateTimeOffset CreatedAtUtc,
+        Guid Id,
+        DebtPayment? Payment,
+        DebtAdjustment? Adjustment);
 
     public static DebtSimulationResult SimulateSnowball(
         IReadOnlyList<DebtSimulationInput> debtsInSnowballOrder,

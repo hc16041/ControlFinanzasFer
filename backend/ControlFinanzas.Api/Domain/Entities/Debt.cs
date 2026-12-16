@@ -29,17 +29,35 @@ public sealed class Debt
 
     public Account? Account { get; set; }
     public List<DebtPayment> Payments { get; set; } = [];
+    public List<DebtAdjustment> Adjustments { get; set; } = [];
 }
 
 public sealed class DebtPayment
 {
     public Guid Id { get; set; }
     public Guid DebtId { get; set; }
+    public Guid? MovementId { get; set; }
     public decimal Amount { get; set; }
     public DateOnly Date { get; set; }
     public string? Note { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }
+
+    public Debt Debt { get; set; } = null!;
+    public Movement? Movement { get; set; }
+}
+
+public sealed class DebtAdjustment
+{
+    public Guid Id { get; set; }
+    public Guid DebtId { get; set; }
+    public DateOnly Date { get; set; }
+    public decimal PreviousCapital { get; set; }
+    public decimal PreviousAccruedInterest { get; set; }
+    public decimal NewCapital { get; set; }
+    public decimal NewAccruedInterest { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
 
     public Debt Debt { get; set; } = null!;
 }

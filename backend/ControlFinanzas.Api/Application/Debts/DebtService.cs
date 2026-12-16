@@ -13,6 +13,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var query = db.Debts.AsNoTracking()
             .Include(debt => debt.Account)
             .Include(debt => debt.Payments)
+            .Include(debt => debt.Adjustments)
             .AsQueryable();
         if (!includeArchived)
         {
@@ -56,6 +57,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debt = await db.Debts
             .Include(item => item.Account)
             .Include(item => item.Payments)
+            .Include(item => item.Adjustments)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
             ?? throw AppException.NotFound("La deuda no existe.");
 
@@ -79,6 +81,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debt = await db.Debts
             .Include(item => item.Account)
             .Include(item => item.Payments)
+            .Include(item => item.Adjustments)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
             ?? throw AppException.NotFound("La deuda no existe.");
         debt.IsArchived = archived;
@@ -109,7 +112,8 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
             debt.AnnualRate,
             debt.BalanceDate,
             debt.Payments.Append(payment),
-            clock.Today);
+            clock.Today,
+            debt.Adjustments);
         var entry = ledger.Entries.FirstOrDefault(item => item.PaymentId == payment.Id);
         if (entry is null || entry.Unapplied > 0m)
         {
@@ -138,6 +142,13 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debt = await LoadForPaymentAsync(debtId, cancellationToken);
         var payment = debt.Payments.FirstOrDefault(item => item.Id == paymentId)
             ?? throw AppException.NotFound("El pago no existe.");
+        if (payment.MovementId is not null)
+        {
+            throw AppException.BadRequest(
+                "LINKED_TO_MOVEMENT",
+                "Este pago viene del calendario; editalo desde Movimientos.");
+        }
+
         var (amount, date, note) = ValidatePayment(debt, request);
 
         var candidate = new DebtPayment
@@ -155,7 +166,8 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
             debt.AnnualRate,
             debt.BalanceDate,
             others,
-            clock.Today);
+            clock.Today,
+            debt.Adjustments);
         var entry = ledger.Entries.FirstOrDefault(item => item.PaymentId == payment.Id);
         if (entry is null || entry.Unapplied > 0m)
         {
@@ -184,8 +196,181 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debt = await LoadForPaymentAsync(debtId, cancellationToken);
         var payment = debt.Payments.FirstOrDefault(item => item.Id == paymentId)
             ?? throw AppException.NotFound("El pago no existe.");
+        if (payment.MovementId is not null)
+        {
+            throw AppException.BadRequest(
+                "LINKED_TO_MOVEMENT",
+                "Este pago viene del calendario; eliminalo desde Movimientos.");
+        }
+
         debt.Payments.Remove(payment);
         db.DebtPayments.Remove(payment);
+        await db.SaveChangesAsync(cancellationToken);
+        return Map(debt, clock.Today);
+    }
+
+    public async Task AddPaymentFromMovementAsync(
+        Guid debtId,
+        Guid movementId,
+        decimal amount,
+        DateOnly date,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        var debt = await db.Debts
+            .Include(item => item.Payments)
+            .Include(item => item.Adjustments)
+            .FirstOrDefaultAsync(item => item.Id == debtId, cancellationToken)
+            ?? throw AppException.BadRequest("DEBT_NOT_FOUND", "La deuda vinculada no existe.");
+        if (debt.IsArchived)
+        {
+            throw AppException.BadRequest("DEBT_ARCHIVED", "La deuda vinculada está archivada.");
+        }
+
+        var normalizedDate = date > clock.Today ? clock.Today : date;
+        if (normalizedDate < debt.BalanceDate)
+        {
+            throw AppException.BadRequest(
+                "INVALID_DATE",
+                "La fecha del pago no puede ser anterior a la fecha del saldo de la deuda vinculada.");
+        }
+
+        var normalizedAmount = Money.RequirePositive(amount);
+        var normalizedNote = InputText.NormalizeNote(note);
+        var payment = new DebtPayment
+        {
+            Id = Guid.NewGuid(),
+            DebtId = debt.Id,
+            MovementId = movementId,
+            Amount = normalizedAmount,
+            Date = normalizedDate,
+            Note = normalizedNote,
+            CreatedAtUtc = clock.UtcNow
+        };
+        var ledger = DebtCalculator.CalculateLedger(
+            debt.InitialBalance,
+            debt.AnnualRate,
+            debt.BalanceDate,
+            debt.Payments.Append(payment),
+            clock.Today,
+            debt.Adjustments);
+        var entry = ledger.Entries.FirstOrDefault(item => item.PaymentId == payment.Id);
+        if (entry is null || entry.Unapplied > 0m)
+        {
+            throw AppException.BadRequest(
+                "PAYMENT_EXCEEDS_BALANCE",
+                "El pago excede el saldo de la deuda vinculada a esa fecha.");
+        }
+
+        payment.Debt = debt;
+        debt.Payments.Add(payment);
+        db.DebtPayments.Add(payment);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<DebtAdjustmentResultDto> AddAdjustmentAsync(
+        Guid debtId,
+        DebtAdjustmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var debt = await db.Debts
+            .Include(item => item.Account)
+            .Include(item => item.Payments)
+            .Include(item => item.Adjustments)
+            .FirstOrDefaultAsync(item => item.Id == debtId, cancellationToken)
+            ?? throw AppException.NotFound("La deuda no existe.");
+        if (debt.IsArchived)
+        {
+            throw AppException.BadRequest("DEBT_ARCHIVED", "La deuda está archivada.");
+        }
+
+        var date = request.Date ?? clock.Today;
+        if (date > clock.Today)
+        {
+            throw AppException.BadRequest("INVALID_DATE", "La fecha del ajuste no puede ser futura.");
+        }
+
+        if (date < debt.BalanceDate)
+        {
+            throw AppException.BadRequest(
+                "INVALID_DATE",
+                "La fecha del ajuste no puede ser anterior a la fecha del saldo.");
+        }
+
+        if (request.NewCapital is null)
+        {
+            throw AppException.BadRequest("INVALID_AMOUNT", "El capital real es obligatorio.");
+        }
+
+        var newCapital = Money.Normalize(request.NewCapital.Value);
+        if (newCapital < 0m)
+        {
+            throw AppException.BadRequest("INVALID_AMOUNT", "El capital real no puede ser negativo.");
+        }
+
+        if (request.NewAccruedInterest is null)
+        {
+            throw AppException.BadRequest("INVALID_AMOUNT", "El interés acumulado real es obligatorio.");
+        }
+
+        var newAccrued = Money.Normalize(request.NewAccruedInterest.Value);
+        if (newAccrued < 0m)
+        {
+            throw AppException.BadRequest("INVALID_AMOUNT", "El interés acumulado real no puede ser negativo.");
+        }
+
+        var previous = DebtCalculator.CalculateLedger(
+            debt.InitialBalance,
+            debt.AnnualRate,
+            debt.BalanceDate,
+            debt.Payments,
+            date,
+            debt.Adjustments);
+        if (previous.Capital == newCapital && previous.AccruedInterest == newAccrued)
+        {
+            throw AppException.Conflict(
+                "NO_ADJUSTMENT_NEEDED",
+                "El saldo ya coincide con el calculado a esa fecha.");
+        }
+
+        var adjustment = new DebtAdjustment
+        {
+            Id = Guid.NewGuid(),
+            DebtId = debt.Id,
+            Date = date,
+            PreviousCapital = previous.Capital,
+            PreviousAccruedInterest = previous.AccruedInterest,
+            NewCapital = newCapital,
+            NewAccruedInterest = newAccrued,
+            Note = InputText.NormalizeNote(request.Note),
+            CreatedAtUtc = clock.UtcNow
+        };
+        adjustment.Debt = debt;
+        debt.Adjustments.Add(adjustment);
+        db.DebtAdjustments.Add(adjustment);
+        await db.SaveChangesAsync(cancellationToken);
+        var mapped = Map(debt, clock.Today);
+        return new DebtAdjustmentResultDto(
+            mapped,
+            mapped.Adjustments.FirstOrDefault(item => item.Id == adjustment.Id)
+                ?? throw new InvalidOperationException("Adjustment was not mapped."));
+    }
+
+    public async Task<DebtDto> DeleteAdjustmentAsync(
+        Guid debtId,
+        Guid adjustmentId,
+        CancellationToken cancellationToken)
+    {
+        var debt = await db.Debts
+            .Include(item => item.Account)
+            .Include(item => item.Payments)
+            .Include(item => item.Adjustments)
+            .FirstOrDefaultAsync(item => item.Id == debtId, cancellationToken)
+            ?? throw AppException.NotFound("La deuda no existe.");
+        var adjustment = debt.Adjustments.FirstOrDefault(item => item.Id == adjustmentId)
+            ?? throw AppException.NotFound("El ajuste no existe.");
+        debt.Adjustments.Remove(adjustment);
+        db.DebtAdjustments.Remove(adjustment);
         await db.SaveChangesAsync(cancellationToken);
         return Map(debt, clock.Today);
     }
@@ -256,6 +441,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debts = await db.Debts.AsNoTracking()
             .Include(debt => debt.Account)
             .Include(debt => debt.Payments)
+            .Include(debt => debt.Adjustments)
             .Where(debt => !debt.IsArchived && debt.Kind != DebtKind.Card)
             .ToListAsync(cancellationToken);
         var mapped = debts
@@ -306,6 +492,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debt = await db.Debts
             .Include(item => item.Account)
             .Include(item => item.Payments)
+            .Include(item => item.Adjustments)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
             ?? throw AppException.NotFound("La deuda no existe.");
         if (debt.IsArchived)
@@ -429,13 +616,28 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
             debt.AnnualRate,
             debt.BalanceDate,
             debt.Payments,
-            asOfDate);
+            asOfDate,
+            debt.Adjustments);
         var entries = ledger.Entries.ToDictionary(entry => entry.PaymentId);
         var payments = debt.Payments
             .OrderBy(payment => payment.Date)
             .ThenBy(payment => payment.CreatedAtUtc)
             .ThenBy(payment => payment.Id)
             .Select(payment => MapPayment(payment, entries.GetValueOrDefault(payment.Id)))
+            .ToList();
+        var adjustments = debt.Adjustments
+            .OrderBy(adjustment => adjustment.Date)
+            .ThenBy(adjustment => adjustment.CreatedAtUtc)
+            .ThenBy(adjustment => adjustment.Id)
+            .Select(adjustment => new DebtAdjustmentDto(
+                adjustment.Id,
+                adjustment.Date,
+                adjustment.PreviousCapital,
+                adjustment.PreviousAccruedInterest,
+                adjustment.NewCapital,
+                adjustment.NewAccruedInterest,
+                adjustment.Note,
+                adjustment.CreatedAtUtc))
             .ToList();
         return new DebtDto(
             debt.Id,
@@ -452,11 +654,13 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
             ledger.Capital,
             ledger.AccruedInterest,
             ledger.TotalBalance,
-            payments);
+            payments,
+            adjustments);
     }
 
     private static DebtPaymentDto MapPayment(DebtPayment payment, DebtLedgerEntry? entry) => new(
         payment.Id,
+        payment.MovementId,
         payment.Amount,
         payment.Date,
         payment.Note,

@@ -19,9 +19,11 @@ const debts = [
     capitalBalance: 900,
     accruedInterest: 12.6,
     totalBalance: 912.6,
+    adjustments: [],
     payments: [
       {
         id: 'pay-1',
+        movementId: null,
         amount: 130,
         date: '2026-12-01',
         note: 'abono extra',
@@ -49,6 +51,7 @@ const debts = [
     capitalBalance: 500,
     accruedInterest: 0,
     totalBalance: 500,
+    adjustments: [],
     payments: [],
   },
 ]
@@ -111,6 +114,27 @@ describe('Debts page', () => {
       if (url.startsWith('/api/debts/analysis')) {
         const extra = Number(new URL(url, 'http://localhost').searchParams.get('extraMonthly') ?? 0)
         return ok(makeAnalysis(extra))
+      }
+      if (url === '/api/debts/debt-1/adjustments' && method === 'POST') {
+        const body = JSON.parse(String(init?.body))
+        return ok({
+          debt: {
+            ...debts[0],
+            capitalBalance: body.newCapital,
+            accruedInterest: body.newAccruedInterest,
+            totalBalance: body.newCapital + body.newAccruedInterest,
+          },
+          adjustment: {
+            id: 'adj-1',
+            date: body.date,
+            previousCapital: 900,
+            previousAccruedInterest: 12.6,
+            newCapital: body.newCapital,
+            newAccruedInterest: body.newAccruedInterest,
+            note: body.note ?? null,
+            createdAt: '2026-12-15T12:00:00Z',
+          },
+        })
       }
       if (url === '/api/debts/debt-1/payments' && method === 'POST') {
         const body = JSON.parse(String(init?.body))
@@ -193,5 +217,35 @@ describe('Debts page', () => {
       expect(body).toMatchObject({ amount: 150 })
     })
     expect(await screen.findByText(/Pago aplicado: 12,60 US\$ a intereses y 87,40 US\$ a capital/)).toBeInTheDocument()
+  })
+
+  it('adjusts a debt balance to the bank figures', async () => {
+    const fetchMock = mockApi()
+    render(
+      <ToastProvider>
+        <Debts />
+      </ToastProvider>,
+    )
+    await screen.findByText('Análisis bola de nieve')
+    const debtList = screen.getByText('Deudas en bola de nieve').closest('section') as HTMLElement
+    fireEvent.click(within(debtList).getByRole('button', { name: 'Ajustar saldo' }))
+
+    expect(await screen.findByRole('dialog', { name: /Ajustar saldo · Préstamo A/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Capital real (US$)'), { target: { value: '880' } })
+    fireEvent.change(screen.getByLabelText('Interés acumulado real (US$)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Nota (opcional)'), { target: { value: 'según banco' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar ajuste' }))
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(
+        ([input, init]) =>
+          String(input) === '/api/debts/debt-1/adjustments' &&
+          (init as RequestInit | undefined)?.method === 'POST',
+      )
+      expect(call).toBeTruthy()
+      const body = JSON.parse(String((call![1] as RequestInit).body))
+      expect(body).toMatchObject({ newCapital: 880, newAccruedInterest: 10, note: 'según banco' })
+    })
+    expect(await screen.findByText('Ajuste de saldo registrado.')).toBeInTheDocument()
   })
 })

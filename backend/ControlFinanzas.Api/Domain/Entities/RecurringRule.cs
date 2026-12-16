@@ -24,10 +24,12 @@ public sealed class RecurringRule
     /// <summary>Optional JSON array of per-day gross/discount entries for days-of-month rules.</summary>
     public string? DayAmountsJson { get; set; }
 
+    public Guid? DebtId { get; set; }
     public bool IsArchived { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }
 
     public Category Category { get; set; } = null!;
     public Account? Account { get; set; }
+    public Debt? Debt { get; set; }
 }

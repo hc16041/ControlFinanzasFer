@@ -3,6 +3,7 @@ import {
   api,
   errorMessage,
   type Debt,
+  type DebtAdjustment,
   type DebtAnalysis,
   type DebtKind,
   type DebtPayment,
@@ -22,6 +23,8 @@ const KIND_LABELS: Record<DebtKind, string> = {
 type DebtModalState = { mode: 'create' } | { mode: 'edit'; debt: Debt } | null
 type PaymentModalState = { debt: Debt; payment?: DebtPayment } | null
 type PendingDeleteState = { debt: Debt; payment: DebtPayment } | null
+type AdjustmentModalState = { debt: Debt } | null
+type PendingDeleteAdjustmentState = { debt: Debt; adjustment: DebtAdjustment } | null
 
 function formatRate(rate: number | null): string {
   if (rate === null) return 'Tasa pendiente'
@@ -41,6 +44,8 @@ export function Debts() {
   const [debtModal, setDebtModal] = useState<DebtModalState>(null)
   const [paymentModal, setPaymentModal] = useState<PaymentModalState>(null)
   const [deletingPayment, setDeletingPayment] = useState<PendingDeleteState>(null)
+  const [adjustmentModal, setAdjustmentModal] = useState<AdjustmentModalState>(null)
+  const [deletingAdjustment, setDeletingAdjustment] = useState<PendingDeleteAdjustmentState>(null)
 
   const reload = useCallback(() => setReloadKey((value) => value + 1), [])
 
@@ -117,6 +122,14 @@ export function Debts() {
     reload()
   }
 
+  async function confirmDeleteAdjustment() {
+    if (!deletingAdjustment) return
+    await api.deleteDebtAdjustment(deletingAdjustment.debt.id, deletingAdjustment.adjustment.id)
+    showToast('Ajuste eliminado.')
+    setDeletingAdjustment(null)
+    reload()
+  }
+
   const snowballDebts = debts.filter((debt) => debt.kind !== 'card')
   const cardDebts = debts.filter((debt) => debt.kind === 'card')
   const activeSnowballCount = snowballDebts.filter((debt) => !debt.isArchived).length
@@ -161,6 +174,38 @@ export function Debts() {
           </span>
         </div>
 
+        {!isCard && (debt.adjustments ?? []).length > 0 && (
+          <ul className="debt-payments">
+            {(debt.adjustments ?? []).map((adjustment) => (
+              <li key={adjustment.id} className="debt-payment-row">
+                <div className="settings-main">
+                  <div className="settings-title">
+                    <strong>Ajuste de saldo</strong>
+                    <span className="muted small num">{dateShort(adjustment.date)}</span>
+                    {adjustment.note && <span className="muted small">· {adjustment.note}</span>}
+                  </div>
+                  <div className="settings-sub muted num">
+                    Antes: capital {formatMoney(adjustment.previousCapital)} · interés{' '}
+                    {formatMoney(adjustment.previousAccruedInterest)} → Ahora: capital{' '}
+                    {formatMoney(adjustment.newCapital)} · interés {formatMoney(adjustment.newAccruedInterest)}
+                  </div>
+                </div>
+                {!debt.isArchived && (
+                  <div className="tx-actions">
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={() => setDeletingAdjustment({ debt, adjustment })}
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
         {!isCard && debt.payments.length > 0 && (
           <ul className="debt-payments">
             {debt.payments.map((payment) => (
@@ -169,6 +214,7 @@ export function Debts() {
                   <div className="settings-title">
                     <strong className="num">{formatMoney(payment.amount)}</strong>
                     <span className="muted small num">{dateShort(payment.date)}</span>
+                    {payment.movementId && <span className="badge">Calendario</span>}
                     {payment.note && <span className="muted small">· {payment.note}</span>}
                   </div>
                   <div className="settings-sub muted num">
@@ -176,7 +222,7 @@ export function Debts() {
                     {formatMoney(payment.capitalApplied)} · Saldo {formatMoney(payment.capitalAfter)}
                   </div>
                 </div>
-                {!debt.isArchived && (
+                {!debt.isArchived && !payment.movementId && (
                   <div className="tx-actions">
                     <button
                       type="button"
@@ -201,9 +247,18 @@ export function Debts() {
 
         <div className="tx-actions debt-actions">
           {!isCard && !debt.isArchived && (
-            <button type="button" onClick={() => setPaymentModal({ debt })}>
-              Pago adicional
-            </button>
+            <>
+              <button type="button" onClick={() => setPaymentModal({ debt })}>
+                Pago adicional
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => setAdjustmentModal({ debt })}
+              >
+                Ajustar saldo
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -461,6 +516,27 @@ export function Debts() {
           onConfirm={confirmDeletePayment}
         />
       )}
+
+      {adjustmentModal && (
+        <DebtAdjustmentModal
+          debt={adjustmentModal.debt}
+          onClose={() => setAdjustmentModal(null)}
+          onSaved={() => {
+            setAdjustmentModal(null)
+            showToast('Ajuste de saldo registrado.')
+            reload()
+          }}
+        />
+      )}
+
+      {deletingAdjustment && (
+        <ConfirmDialog
+          title="¿Eliminar ajuste de saldo?"
+          message={`Se eliminará el ajuste del ${dateLong(deletingAdjustment.adjustment.date)} y se recalculará la deuda con los pagos registrados.`}
+          onCancel={() => setDeletingAdjustment(null)}
+          onConfirm={confirmDeleteAdjustment}
+        />
+      )}
     </section>
   )
 }
@@ -650,6 +726,148 @@ function DebtFormModal({
           </button>
           <button type="submit" disabled={busy}>
             {busy ? 'Guardando…' : 'Guardar deuda'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function DebtAdjustmentModal({
+  debt,
+  onClose,
+  onSaved,
+}: {
+  debt: Debt
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const today = todayIso()
+  const [date, setDate] = useState(today)
+  const [newCapital, setNewCapital] = useState(String(Math.round(debt.capitalBalance * 100) / 100))
+  const [newAccruedInterest, setNewAccruedInterest] = useState(
+    String(Math.round(debt.accruedInterest * 100) / 100),
+  )
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const capitalNumber = Number(newCapital)
+  const accruedNumber = Number(newAccruedInterest)
+  const totalPreview =
+    Number.isFinite(capitalNumber) && Number.isFinite(accruedNumber) ? capitalNumber + accruedNumber : null
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    if (!date) {
+      setError('La fecha es obligatoria.')
+      return
+    }
+    if (date > today) {
+      setError('La fecha del ajuste no puede ser futura.')
+      return
+    }
+    if (date < debt.balanceDate) {
+      setError('La fecha del ajuste no puede ser anterior a la fecha del saldo.')
+      return
+    }
+    if (!Number.isFinite(capitalNumber) || capitalNumber < 0) {
+      setError('Ingresa el capital real (0 o mayor).')
+      return
+    }
+    if (!Number.isFinite(accruedNumber) || accruedNumber < 0) {
+      setError('Ingresa el interés acumulado real (0 o mayor).')
+      return
+    }
+    setBusy(true)
+    try {
+      await api.addDebtAdjustment(debt.id, {
+        date,
+        newCapital: capitalNumber,
+        newAccruedInterest: accruedNumber,
+        note: note.trim() || undefined,
+      })
+      onSaved()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={`Ajustar saldo · ${debt.name}`} onClose={onClose}>
+      <p className="muted num">
+        Calculado hoy: capital {formatMoney(debt.capitalBalance)} · interés acumulado{' '}
+        {formatMoney(debt.accruedInterest)} · total {formatMoney(debt.totalBalance)}
+      </p>
+      <form onSubmit={submit} noValidate>
+        <div className="form-grid">
+          <label className="field">
+            <span>Fecha del ajuste</span>
+            <input
+              type="date"
+              value={date}
+              min={debt.balanceDate}
+              max={today}
+              onChange={(event) => setDate(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Capital real (US$)</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={newCapital}
+              onChange={(event) => setNewCapital(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field">
+            <span>Interés acumulado real (US$)</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={newAccruedInterest}
+              onChange={(event) => setNewAccruedInterest(event.target.value)}
+              required
+            />
+          </label>
+          <label className="field span-2">
+            <span>Nota (opcional)</span>
+            <input
+              type="text"
+              maxLength={500}
+              placeholder="Ej. saldo según estado de cuenta BAC"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </label>
+          {totalPreview !== null && (
+            <p className="hint span-2 num">Saldo total real resultante: {formatMoney(totalPreview)}.</p>
+          )}
+          <p className="hint span-2">
+            El ajuste fija el capital e interés acumulado reales a esa fecha y recalcula los pagos e intereses
+            posteriores. Conserva el historial anterior y se puede eliminar.
+          </p>
+        </div>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="actions end">
+          <button type="button" className="secondary" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+          <button type="submit" disabled={busy}>
+            {busy ? 'Guardando…' : 'Guardar ajuste'}
           </button>
         </div>
       </form>

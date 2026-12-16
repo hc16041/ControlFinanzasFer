@@ -7,6 +7,7 @@ import {
   type CalendarEvent,
   type CalendarEventType,
   type Category,
+  type Debt,
   type RecurringRule,
   type RecurringRuleKind,
   type SavingsGoal,
@@ -92,6 +93,7 @@ export function Calendar() {
   const [accounts, setAccounts] = useState<Account[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [goals, setGoals] = useState<SavingsGoal[]>([])
+  const [debts, setDebts] = useState<Debt[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -110,14 +112,16 @@ export function Calendar() {
       api.getAccounts(true),
       api.getCategories(true),
       api.getSavingsGoals(),
+      api.getDebts(),
     ])
-      .then(([calendarData, ruleData, accountData, categoryData, goalData]) => {
+      .then(([calendarData, ruleData, accountData, categoryData, goalData, debtData]) => {
         if (!active) return
         setData(calendarData)
         setRules(ruleData)
         setAccounts(accountData)
         setCategories(categoryData)
         setGoals(goalData)
+        setDebts(debtData)
       })
       .catch((err) => {
         if (active) setError(errorMessage(err))
@@ -522,6 +526,7 @@ export function Calendar() {
                         <div className="settings-sub muted num">
                           {formatMoney(rule.amount)} · {ruleScheduleLabel(rule)} · {rule.categoryName}
                           {rule.accountName ? ` · ${rule.accountName}` : ''}
+                          {rule.debtName ? ` · Deuda: ${rule.debtName}` : ''}
                         </div>
                       </div>
                       <div className="tx-actions">
@@ -555,6 +560,11 @@ export function Calendar() {
           accounts={activeAccounts}
           goals={activeGoals}
           isSavings={Boolean(payingEvent.categoryId && savingsCategoryIds.has(payingEvent.categoryId))}
+          linkedDebtName={
+            payingEvent.recurringRuleId
+              ? rules.find((rule) => rule.id === payingEvent.recurringRuleId)?.debtName ?? null
+              : null
+          }
           onClose={() => setPayingEvent(null)}
           onSaved={() => {
             setPayingEvent(null)
@@ -569,6 +579,7 @@ export function Calendar() {
           rule={ruleModal.mode === 'edit' ? ruleModal.rule : null}
           categories={categories}
           accounts={accounts}
+          debts={debts}
           onClose={() => setRuleModal(null)}
           onSaved={() => {
             setRuleModal(null)
@@ -629,6 +640,7 @@ export function PayEventModal({
   accounts,
   goals,
   isSavings,
+  linkedDebtName = null,
   onClose,
   onSaved,
 }: {
@@ -636,6 +648,7 @@ export function PayEventModal({
   accounts: Account[]
   goals: SavingsGoal[]
   isSavings: boolean
+  linkedDebtName?: string | null
   onClose: () => void
   onSaved: () => void
 }) {
@@ -703,6 +716,11 @@ export function PayEventModal({
       <p className="muted">
         {event.detail} · {dateLong(event.date)}
       </p>
+      {linkedDebtName && (
+        <p className="hint">
+          Este pago también se registrará en la deuda «{linkedDebtName}» y recalculará su saldo.
+        </p>
+      )}
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <label className="field">
@@ -792,12 +810,14 @@ function RuleModal({
   rule,
   categories,
   accounts,
+  debts,
   onClose,
   onSaved,
 }: {
   rule: RecurringRule | null
   categories: Category[]
   accounts: Account[]
+  debts: Debt[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -807,6 +827,7 @@ function RuleModal({
   const [amount, setAmount] = useState(rule ? String(rule.amount) : '')
   const [categoryId, setCategoryId] = useState(rule?.categoryId ?? '')
   const [accountId, setAccountId] = useState(rule?.accountId ?? '')
+  const [debtId, setDebtId] = useState(rule?.debtId ?? '')
   const [scheduleMode, setScheduleMode] = useState<'days' | 'weekdays'>(
     rule && rule.weekdays.length > 0 ? 'weekdays' : 'days',
   )
@@ -830,6 +851,9 @@ function RuleModal({
   )
   const accountOptions = accounts.filter(
     (account) => !account.isArchived || account.id === rule?.accountId,
+  )
+  const debtOptions = debts.filter(
+    (debt) => debt.kind !== 'card' && (!debt.isArchived || debt.id === rule?.debtId),
   )
   const usesCustomDays = scheduleMode === 'days' && customDays
 
@@ -982,6 +1006,7 @@ function RuleModal({
         days,
         weekdays: selectedWeekdays,
         dayAmounts,
+        debtId: kind === 'debt' && debtId ? debtId : null,
       }
       if (rule) {
         await api.updateRecurringRule(rule.id, payload)
@@ -1015,7 +1040,11 @@ function RuleModal({
             <span>Tipo</span>
             <select
               value={kind}
-              onChange={(event) => setKind(event.target.value as RecurringRuleKind)}
+              onChange={(event) => {
+                const nextKind = event.target.value as RecurringRuleKind
+                setKind(nextKind)
+                if (nextKind !== 'debt') setDebtId('')
+              }}
             >
               <option value="expense">Gasto fijo</option>
               <option value="debt">Cuota de deuda</option>
@@ -1059,6 +1088,25 @@ function RuleModal({
               ))}
             </select>
           </label>
+          {kind === 'debt' && (
+            <>
+              <label className="field span-2">
+                <span>Deuda vinculada (opcional)</span>
+                <select value={debtId} onChange={(event) => setDebtId(event.target.value)}>
+                  <option value="">Sin vínculo</option>
+                  {debtOptions.map((debt) => (
+                    <option key={debt.id} value={debt.id}>
+                      {debt.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint span-2">
+                Si vinculás una deuda, al registrar el pago en el calendario también se registrará el pago en
+                Deudas y se recalculará su saldo.
+              </p>
+            </>
+          )}
           <div className="field span-2">
             <span>Horario</span>
             <div className="segmented" role="radiogroup" aria-label="Horario de la regla">

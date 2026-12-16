@@ -59,5 +59,20 @@ public static class DebtEndpoints
             DebtService service,
             CancellationToken cancellationToken) =>
             Results.Ok(await service.DeletePaymentAsync(id, paymentId, cancellationToken)));
+        group.MapPost("/{id:guid}/adjustments", async (
+            Guid id,
+            DebtAdjustmentRequest request,
+            DebtService service,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await service.AddAdjustmentAsync(id, request, cancellationToken);
+            return Results.Created($"/api/debts/{id}/adjustments/{result.Adjustment.Id}", result);
+        });
+        group.MapDelete("/{id:guid}/adjustments/{adjustmentId:guid}", async (
+            Guid id,
+            Guid adjustmentId,
+            DebtService service,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await service.DeleteAdjustmentAsync(id, adjustmentId, cancellationToken)));
     }
 }

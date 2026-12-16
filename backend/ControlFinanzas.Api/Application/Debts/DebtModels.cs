@@ -2,6 +2,7 @@ namespace ControlFinanzas.Api.Application.Debts;
 
 public sealed record DebtPaymentDto(
     Guid Id,
+    Guid? MovementId,
     decimal Amount,
     DateOnly Date,
     string? Note,
@@ -11,6 +12,26 @@ public sealed record DebtPaymentDto(
     decimal CapitalAfter,
     decimal InterestAfter,
     DateTimeOffset CreatedAt);
+
+public sealed record DebtAdjustmentDto(
+    Guid Id,
+    DateOnly Date,
+    decimal PreviousCapital,
+    decimal PreviousAccruedInterest,
+    decimal NewCapital,
+    decimal NewAccruedInterest,
+    string? Note,
+    DateTimeOffset CreatedAt);
+
+public sealed record DebtAdjustmentRequest(
+    DateOnly? Date,
+    decimal? NewCapital,
+    decimal? NewAccruedInterest,
+    string? Note);
+
+public sealed record DebtAdjustmentResultDto(
+    DebtDto Debt,
+    DebtAdjustmentDto Adjustment);
 
 public sealed record DebtDto(
     Guid Id,
@@ -27,7 +48,8 @@ public sealed record DebtDto(
     decimal CapitalBalance,
     decimal AccruedInterest,
     decimal TotalBalance,
-    IReadOnlyList<DebtPaymentDto> Payments);
+    IReadOnlyList<DebtPaymentDto> Payments,
+    IReadOnlyList<DebtAdjustmentDto> Adjustments);
 
 public sealed record SaveDebtRequest(
     string? Name,

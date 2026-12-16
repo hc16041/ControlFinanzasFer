@@ -104,6 +104,8 @@ export interface RecurringRule {
   weekdays: number[]
   isArchived: boolean
   dayAmounts: RecurringRuleDayAmount[]
+  debtId: string | null
+  debtName: string | null
 }
 
 export interface RecurringRuleDayAmountInput {
@@ -121,6 +123,7 @@ export interface RecurringRuleInput {
   days?: number[]
   weekdays?: number[]
   dayAmounts?: RecurringRuleDayAmountInput[]
+  debtId?: string | null
 }
 
 export type CalendarEventType = 'expense' | 'debt' | 'cardPayment' | 'cardCutoff'
@@ -198,6 +201,7 @@ export type DebtKind = 'normal' | 'card' | 'extrafinanciamiento'
 
 export interface DebtPayment {
   id: string
+  movementId: string | null
   amount: number
   date: string
   note: string | null
@@ -206,6 +210,17 @@ export interface DebtPayment {
   unapplied: number
   capitalAfter: number
   interestAfter: number
+  createdAt: string
+}
+
+export interface DebtAdjustment {
+  id: string
+  date: string
+  previousCapital: number
+  previousAccruedInterest: number
+  newCapital: number
+  newAccruedInterest: number
+  note: string | null
   createdAt: string
 }
 
@@ -225,6 +240,19 @@ export interface Debt {
   accruedInterest: number
   totalBalance: number
   payments: DebtPayment[]
+  adjustments: DebtAdjustment[]
+}
+
+export interface DebtAdjustmentInput {
+  date?: string
+  newCapital: number
+  newAccruedInterest: number
+  note?: string
+}
+
+export interface DebtAdjustmentResult {
+  debt: Debt
+  adjustment: DebtAdjustment
 }
 
 export interface DebtInput {
@@ -508,6 +536,13 @@ export const api = {
     }),
   deleteDebtPayment: (debtId: string, paymentId: string) =>
     request<Debt>(`/api/debts/${debtId}/payments/${paymentId}`, { method: 'DELETE' }),
+  addDebtAdjustment: (debtId: string, input: DebtAdjustmentInput) =>
+    request<DebtAdjustmentResult>(`/api/debts/${debtId}/adjustments`, {
+      method: 'POST',
+      body: jsonBody(input),
+    }),
+  deleteDebtAdjustment: (debtId: string, adjustmentId: string) =>
+    request<Debt>(`/api/debts/${debtId}/adjustments/${adjustmentId}`, { method: 'DELETE' }),
 
   getSavingsGoals: (includeArchived = false) =>
     request<SavingsGoal[]>(`/api/savings-goals${includeArchived ? '?includeArchived=true' : ''}`),

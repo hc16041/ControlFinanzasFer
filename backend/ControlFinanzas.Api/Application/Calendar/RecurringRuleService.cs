@@ -12,6 +12,7 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         var query = db.RecurringRules.AsNoTracking()
             .Include(rule => rule.Category)
             .Include(rule => rule.Account)
+            .Include(rule => rule.Debt)
             .AsQueryable();
         if (!includeArchived)
         {
@@ -41,10 +42,12 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
             DaysCsv = validated.DaysCsv,
             WeekdaysCsv = validated.WeekdaysCsv,
             DayAmountsJson = validated.DayAmountsJson,
+            DebtId = validated.Debt?.Id,
             CreatedAtUtc = clock.UtcNow
         };
         rule.Category = validated.Category;
         rule.Account = validated.Account;
+        rule.Debt = validated.Debt;
         db.RecurringRules.Add(rule);
         await db.SaveChangesAsync(cancellationToken);
         return Map(rule);
@@ -55,6 +58,7 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         var rule = await db.RecurringRules
             .Include(item => item.Category)
             .Include(item => item.Account)
+            .Include(item => item.Debt)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
             ?? throw AppException.NotFound("La regla no existe.");
 
@@ -69,6 +73,8 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         rule.DaysCsv = validated.DaysCsv;
         rule.WeekdaysCsv = validated.WeekdaysCsv;
         rule.DayAmountsJson = validated.DayAmountsJson;
+        rule.DebtId = validated.Debt?.Id;
+        rule.Debt = validated.Debt;
         rule.UpdatedAtUtc = clock.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return Map(rule);
@@ -79,6 +85,7 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         var rule = await db.RecurringRules
             .Include(item => item.Category)
             .Include(item => item.Account)
+            .Include(item => item.Debt)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken)
             ?? throw AppException.NotFound("La regla no existe.");
         rule.IsArchived = archived;
@@ -125,6 +132,31 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
             }
         }
 
+        Debt? debt = null;
+        if (request.DebtId is Guid debtId && debtId != Guid.Empty)
+        {
+            if (kind != RecurringRuleKind.Debt)
+            {
+                throw AppException.BadRequest(
+                    "INVALID_DEBT_LINK",
+                    "Solo las cuotas de deuda pueden vincularse a una deuda.");
+            }
+
+            debt = await db.Debts.FirstOrDefaultAsync(item => item.Id == debtId, cancellationToken)
+                ?? throw AppException.BadRequest("DEBT_NOT_FOUND", "La deuda vinculada no existe.");
+            if (debt.Kind == DebtKind.Card)
+            {
+                throw AppException.BadRequest(
+                    "INVALID_DEBT_LINK",
+                    "Las tarjetas de crédito no se vinculan a cuotas del calendario.");
+            }
+
+            if (debt.IsArchived && debt.Id != existing?.DebtId)
+            {
+                throw AppException.BadRequest("DEBT_ARCHIVED", "La deuda vinculada está archivada.");
+            }
+        }
+
         var dayAmounts = NormalizeDayAmounts(request.DayAmounts);
         if (dayAmounts.Count > 0)
         {
@@ -145,7 +177,8 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
                 account,
                 string.Join(",", customDays),
                 null,
-                RuleSchedule.SerializeDayAmounts(dayAmounts));
+                RuleSchedule.SerializeDayAmounts(dayAmounts),
+                debt);
         }
 
         var amount = Money.RequirePositive(request.Amount);
@@ -166,7 +199,8 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
             account,
             days.Count > 0 ? string.Join(",", days) : null,
             weekdays.Count > 0 ? string.Join(",", weekdays) : null,
-            null);
+            null,
+            debt);
     }
 
     private static List<RuleDayAmount> NormalizeDayAmounts(RecurringRuleDayAmountRequest[]? values)
@@ -259,7 +293,9 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
                 item.GrossAmount,
                 item.Discount,
                 item.Total))
-            .ToList());
+            .ToList(),
+        rule.DebtId,
+        rule.Debt?.Name);
 
     private sealed record ValidatedRule(
         string Name,
@@ -269,5 +305,6 @@ public sealed class RecurringRuleService(AppDbContext db, IClock clock)
         Account? Account,
         string? DaysCsv,
         string? WeekdaysCsv,
-        string? DayAmountsJson);
+        string? DayAmountsJson,
+        Debt? Debt);
 }

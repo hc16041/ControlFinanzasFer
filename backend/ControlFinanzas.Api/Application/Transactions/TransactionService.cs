@@ -1,4 +1,5 @@
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Debts;
 using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Domain.Entities;
 using ControlFinanzas.Api.Infrastructure.Persistence;
@@ -134,6 +135,51 @@ public sealed class TransactionService(AppDbContext db, IClock clock, SavingsGoa
             : [];
         Guid? linkedGoalId = linkedGoalMovements.Count > 0 ? linkedGoalMovements[0].GoalId : null;
 
+        var linkedDebtPayment = await db.DebtPayments
+            .Include(item => item.Debt)
+            .ThenInclude(debt => debt!.Payments)
+            .Include(item => item.Debt)
+            .ThenInclude(debt => debt!.Adjustments)
+            .FirstOrDefaultAsync(item => item.MovementId == movement.Id, cancellationToken);
+        DateOnly? linkedDebtPaymentDate = null;
+        if (linkedDebtPayment is not null)
+        {
+            var debt = linkedDebtPayment.Debt
+                ?? throw new InvalidOperationException("Linked debt payment has no debt.");
+            linkedDebtPaymentDate = date > clock.Today ? clock.Today : date;
+            if (linkedDebtPaymentDate < debt.BalanceDate)
+            {
+                throw AppException.BadRequest(
+                    "INVALID_DATE",
+                    "La fecha del pago no puede ser anterior a la fecha del saldo de la deuda vinculada.");
+            }
+
+            var candidate = new DebtPayment
+            {
+                Id = linkedDebtPayment.Id,
+                DebtId = linkedDebtPayment.DebtId,
+                MovementId = linkedDebtPayment.MovementId,
+                Amount = amount,
+                Date = linkedDebtPaymentDate.Value,
+                Note = note,
+                CreatedAtUtc = linkedDebtPayment.CreatedAtUtc
+            };
+            var ledger = DebtCalculator.CalculateLedger(
+                debt.InitialBalance,
+                debt.AnnualRate,
+                debt.BalanceDate,
+                debt.Payments.Where(item => item.Id != linkedDebtPayment.Id).Append(candidate),
+                clock.Today,
+                debt.Adjustments);
+            var entry = ledger.Entries.FirstOrDefault(item => item.PaymentId == linkedDebtPayment.Id);
+            if (entry is null || entry.Unapplied > 0m)
+            {
+                throw AppException.BadRequest(
+                    "PAYMENT_EXCEEDS_BALANCE",
+                    "El pago excede el saldo de la deuda vinculada a esa fecha.");
+            }
+        }
+
         movement.Amount = amount;
         movement.Date = date;
         movement.Note = note;
@@ -144,6 +190,13 @@ public sealed class TransactionService(AppDbContext db, IClock clock, SavingsGoa
         movement.ToAccount = toAccount;
         movement.Category = category;
         movement.UpdatedAtUtc = clock.UtcNow;
+        if (linkedDebtPayment is not null && linkedDebtPaymentDate is DateOnly debtPaymentDate)
+        {
+            linkedDebtPayment.Amount = amount;
+            linkedDebtPayment.Date = debtPaymentDate;
+            linkedDebtPayment.Note = note;
+            linkedDebtPayment.UpdatedAtUtc = clock.UtcNow;
+        }
 
         await using var goalTransaction = linkedGoalId is null
             ? null
@@ -200,6 +253,14 @@ public sealed class TransactionService(AppDbContext db, IClock clock, SavingsGoa
             {
                 db.SavingsGoalMovements.RemoveRange(linkedGoalMovements);
             }
+        }
+
+        var linkedDebtPayments = await db.DebtPayments
+            .Where(item => item.MovementId == movement.Id)
+            .ToListAsync(cancellationToken);
+        if (linkedDebtPayments.Count > 0)
+        {
+            db.DebtPayments.RemoveRange(linkedDebtPayments);
         }
 
         db.Movements.Remove(movement);

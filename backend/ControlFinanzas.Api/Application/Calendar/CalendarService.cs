@@ -1,4 +1,5 @@
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Debts;
 using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Transactions;
 using ControlFinanzas.Api.Domain.Entities;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ControlFinanzas.Api.Application.Calendar;
 
-public sealed class CalendarService(AppDbContext db, IClock clock, SavingsGoalService goals)
+public sealed class CalendarService(AppDbContext db, IClock clock, SavingsGoalService goals, DebtService debts)
 {
     private const string SavingsCategoryName = "Ahorro";
     private static readonly Dictionary<string, int> TypeOrder = new()
@@ -250,6 +251,30 @@ public sealed class CalendarService(AppDbContext db, IClock clock, SavingsGoalSe
         movement.FromAccount = account;
         movement.Category = rule.Category;
         movement.RecurringRule = rule;
+
+        if (rule.Kind == RecurringRuleKind.Debt && rule.DebtId is Guid linkedDebtId)
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                db.Movements.Add(movement);
+                await db.SaveChangesAsync(cancellationToken);
+                await debts.AddPaymentFromMovementAsync(
+                    linkedDebtId,
+                    movement.Id,
+                    amount,
+                    occurrenceDate,
+                    note,
+                    cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return new PayCalendarResultDto(TransactionMapper.Map(movement));
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        }
 
         db.Movements.Add(movement);
         await db.SaveChangesAsync(cancellationToken);

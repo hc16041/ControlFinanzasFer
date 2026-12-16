@@ -33,7 +33,9 @@ public sealed record RecurringRuleDto(
     int[] Days,
     int[] Weekdays,
     bool IsArchived,
-    IReadOnlyList<RecurringRuleDayAmountDto> DayAmounts);
+    IReadOnlyList<RecurringRuleDayAmountDto> DayAmounts,
+    Guid? DebtId,
+    string? DebtName);
 
 public sealed record RecurringRuleRequest(
     string? Name,
@@ -43,7 +45,8 @@ public sealed record RecurringRuleRequest(
     Guid? AccountId,
     int[]? Days,
     int[]? Weekdays,
-    RecurringRuleDayAmountRequest[]? DayAmounts);
+    RecurringRuleDayAmountRequest[]? DayAmounts,
+    Guid? DebtId);
 
 public sealed record CalendarEventDto(
     DateOnly Date,

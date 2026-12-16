@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<SavingsGoalMovement> SavingsGoalMovements => Set<SavingsGoalMovement>();
     public DbSet<Debt> Debts => Set<Debt>();
     public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
+    public DbSet<DebtAdjustment> DebtAdjustments => Set<DebtAdjustment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,6 +86,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(item => item.AccountId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.Debt)
+                .WithMany()
+                .HasForeignKey(item => item.DebtId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Debt>(entity =>
@@ -106,6 +111,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithOne(payment => payment.Debt)
                 .HasForeignKey(payment => payment.DebtId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(item => item.Adjustments)
+                .WithOne(adjustment => adjustment.Debt)
+                .HasForeignKey(adjustment => adjustment.DebtId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<DebtPayment>(entity =>
@@ -113,6 +122,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.ToTable("debt_payments");
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Amount).HasPrecision(12, 2);
+            entity.Property(item => item.Note).HasMaxLength(500);
+            entity.HasIndex(item => item.DebtId);
+            entity.HasIndex(item => item.Date);
+            entity.HasIndex(item => item.MovementId);
+            entity.HasOne(item => item.Movement)
+                .WithMany()
+                .HasForeignKey(item => item.MovementId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DebtAdjustment>(entity =>
+        {
+            entity.ToTable("debt_adjustments");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.PreviousCapital).HasPrecision(12, 2);
+            entity.Property(item => item.PreviousAccruedInterest).HasPrecision(12, 2);
+            entity.Property(item => item.NewCapital).HasPrecision(12, 2);
+            entity.Property(item => item.NewAccruedInterest).HasPrecision(12, 2);
             entity.Property(item => item.Note).HasMaxLength(500);
             entity.HasIndex(item => item.DebtId);
             entity.HasIndex(item => item.Date);

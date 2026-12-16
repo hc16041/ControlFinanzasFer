@@ -148,6 +148,7 @@ const debtFixtures = [
     accruedInterest: 0,
     totalBalance: 1000,
     payments: [],
+    adjustments: [],
   },
 ]
 

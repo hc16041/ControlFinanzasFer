@@ -312,6 +312,198 @@ public sealed class DebtTests
     }
 
     [Fact]
+    public async Task Calendar_pay_linked_debt_rule_updates_debt_and_syncs_with_movement()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+        var categoryResponse = await client.PostAsJsonAsync("/api/categories", new { name = "Deudas", kind = "expense" });
+        var category = await ReadOkAsync<ControlFinanzas.Api.Application.Categories.CategoryDto>(categoryResponse);
+        var bank = await CreateAccountAsync(client, "Banco", "bank", initialAmount: 1000m);
+        var debt = await ReadOkAsync<DebtDto>(await client.PostAsJsonAsync("/api/debts", new
+        {
+            name = "BA Préstamo",
+            kind = "normal",
+            annualRate = 0m,
+            balance = 1000m,
+            balanceDate = "2026-12-01",
+            monthlyPayment = 100m,
+            dueDay = 15
+        }));
+        var rule = await ReadOkAsync<ControlFinanzas.Api.Application.Calendar.RecurringRuleDto>(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Cuota BA",
+                kind = "debt",
+                amount = 100m,
+                categoryId = category.Id,
+                days = new[] { 15 },
+                debtId = debt.Id
+            }));
+        Assert.Equal(debt.Id, rule.DebtId);
+        Assert.Equal("BA Préstamo", rule.DebtName);
+
+        var payResponse = await client.PostAsJsonAsync("/api/calendar/pay", new
+        {
+            recurringRuleId = rule.Id,
+            occurrenceDate = "2026-12-15",
+            amount = 100m,
+            fromAccountId = bank.Id
+        });
+        Assert.Equal(HttpStatusCode.Created, payResponse.StatusCode);
+        var movement = await ReadOkAsync<ControlFinanzas.Api.Application.Transactions.TransactionDto>(payResponse);
+
+        var afterPay = Assert.Single(await ReadOkAsync<List<DebtDto>>(await client.GetAsync("/api/debts")));
+        Assert.Equal(900m, afterPay.CapitalBalance);
+        Assert.Equal(0m, afterPay.AccruedInterest);
+        var linkedPayment = Assert.Single(afterPay.Payments);
+        Assert.Equal(movement.Id, linkedPayment.MovementId);
+        Assert.Equal(100m, linkedPayment.CapitalApplied);
+        var bankAfterPay = Assert.Single(await ReadOkAsync<List<AccountDto>>(await client.GetAsync("/api/accounts")).ContinueWith(task => task.Result.Where(a => a.Id == bank.Id).ToList()));
+        Assert.Equal(900m, bankAfterPay.Balance);
+
+        await AssertErrorAsync(
+            await client.DeleteAsync($"/api/debts/{debt.Id}/payments/{linkedPayment.Id}"),
+            HttpStatusCode.BadRequest,
+            "LINKED_TO_MOVEMENT");
+
+        var updatedMovement = await ReadOkAsync<ControlFinanzas.Api.Application.Transactions.TransactionDto>(
+            await client.PutAsJsonAsync($"/api/transactions/{movement.Id}", new
+            {
+                type = "expense",
+                amount = 120m,
+                date = "2026-12-15",
+                fromAccountId = bank.Id,
+                categoryId = category.Id,
+                note = "Cuota corregida"
+            }));
+        Assert.Equal(120m, updatedMovement.Amount);
+        var afterEdit = Assert.Single(await ReadOkAsync<List<DebtDto>>(await client.GetAsync("/api/debts")));
+        Assert.Equal(880m, afterEdit.CapitalBalance);
+        Assert.Equal(120m, Assert.Single(afterEdit.Payments).Amount);
+
+        var deleteResponse = await client.DeleteAsync($"/api/transactions/{movement.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+        var afterDelete = Assert.Single(await ReadOkAsync<List<DebtDto>>(await client.GetAsync("/api/debts")));
+        Assert.Empty(afterDelete.Payments);
+        Assert.Equal(1000m, afterDelete.CapitalBalance);
+        var bankAfterDelete = (await ReadOkAsync<List<AccountDto>>(await client.GetAsync("/api/accounts")))
+            .Single(account => account.Id == bank.Id);
+        Assert.Equal(1000m, bankAfterDelete.Balance);
+    }
+
+    [Fact]
+    public async Task Recurring_rule_debt_link_validates_kind_and_ignores_cards()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+        var category = await ReadOkAsync<ControlFinanzas.Api.Application.Categories.CategoryDto>(
+            await client.PostAsJsonAsync("/api/categories", new { name = "Deudas", kind = "expense" }));
+        var cardDebt = await ReadOkAsync<DebtDto>(await client.PostAsJsonAsync("/api/debts", new
+        {
+            name = "Tarjeta", kind = "card", balance = 100m, balanceDate = "2026-12-15", monthlyPayment = 0m, dueDay = 10
+        }));
+
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Gasto vinculado", kind = "expense", amount = 10m, categoryId = category.Id,
+                days = new[] { 5 }, debtId = cardDebt.Id
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_DEBT_LINK");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Cuota tarjeta", kind = "debt", amount = 10m, categoryId = category.Id,
+                days = new[] { 5 }, debtId = cardDebt.Id
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_DEBT_LINK");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync("/api/recurring-rules", new
+            {
+                name = "Cuota inexistente", kind = "debt", amount = 10m, categoryId = category.Id,
+                days = new[] { 5 }, debtId = Guid.NewGuid()
+            }),
+            HttpStatusCode.BadRequest,
+            "DEBT_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task Debt_adjustment_reconciles_balance_and_recalculates_history()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+        var debt = await ReadOkAsync<DebtDto>(await client.PostAsJsonAsync("/api/debts", new
+        {
+            name = "Préstamo ajuste",
+            kind = "normal",
+            annualRate = 36.5m,
+            balance = 1000m,
+            balanceDate = "2026-11-01",
+            monthlyPayment = 100m,
+            dueDay = 15
+        }));
+
+        var adjustment = await ReadOkAsync<DebtAdjustmentResultDto>(await client.PostAsJsonAsync(
+            $"/api/debts/{debt.Id}/adjustments",
+            new { date = "2026-12-14", newCapital = 950m, newAccruedInterest = 20m, note = "según banco" }));
+        Assert.Equal(1000m, adjustment.Adjustment.PreviousCapital);
+        Assert.Equal(43m, adjustment.Adjustment.PreviousAccruedInterest);
+        Assert.Equal(950m, adjustment.Adjustment.NewCapital);
+        Assert.Equal(20m, adjustment.Adjustment.NewAccruedInterest);
+        Assert.Equal("según banco", adjustment.Adjustment.Note);
+        Assert.Equal(950m, adjustment.Debt.CapitalBalance);
+        Assert.Equal(20.95m, adjustment.Debt.AccruedInterest);
+        Assert.Equal(970.95m, adjustment.Debt.TotalBalance);
+
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync($"/api/debts/{debt.Id}/adjustments", new
+            {
+                date = "2026-12-14", newCapital = 950m, newAccruedInterest = 20m
+            }),
+            HttpStatusCode.Conflict,
+            "NO_ADJUSTMENT_NEEDED");
+
+        var payment = await ReadOkAsync<DebtPaymentResultDto>(await client.PostAsJsonAsync(
+            $"/api/debts/{debt.Id}/payments",
+            new { amount = 30m, date = "2026-12-15" }));
+        Assert.Equal(20.95m, payment.Payment.InterestApplied);
+        Assert.Equal(9.05m, payment.Payment.CapitalApplied);
+        Assert.Equal(940.95m, payment.Debt.CapitalBalance);
+        Assert.Equal(0m, payment.Debt.AccruedInterest);
+
+        var afterDelete = await ReadOkAsync<DebtDto>(await client.DeleteAsync(
+            $"/api/debts/{debt.Id}/adjustments/{adjustment.Adjustment.Id}"));
+        Assert.Empty(afterDelete.Adjustments);
+        Assert.Equal(1000m, afterDelete.CapitalBalance);
+        Assert.Equal(14m, afterDelete.AccruedInterest);
+        Assert.Equal(1014m, afterDelete.TotalBalance);
+
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync($"/api/debts/{debt.Id}/adjustments", new
+            {
+                date = "2026-12-14", newCapital = -1m, newAccruedInterest = 0m
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_AMOUNT");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync($"/api/debts/{debt.Id}/adjustments", new
+            {
+                date = "2026-12-16", newCapital = 900m, newAccruedInterest = 0m
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_DATE");
+        await AssertErrorAsync(
+            await client.PostAsJsonAsync($"/api/debts/{debt.Id}/adjustments", new
+            {
+                date = "2026-10-31", newCapital = 900m, newAccruedInterest = 0m
+            }),
+            HttpStatusCode.BadRequest,
+            "INVALID_DATE");
+    }
+
+    [Fact]
     public async Task Snowball_analysis_flags_non_amortizing_when_payment_does_not_cover_interest()
     {
         using var factory = NewFactory();

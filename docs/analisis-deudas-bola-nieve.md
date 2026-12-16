@@ -100,7 +100,8 @@ Deuda de 1.000,00 US$ al 36,5% anual con fecha de saldo 1/11/2026:
 - **Análisis bola de nieve:** solo deudas normales y extrafinanciamientos, orden por saldo total ascendente, simulador de pago extra mensual, meses estimados, fecha de liquidación e intereses proyectados vs. sin extra.
 - **Tus deudas:** alta/edición/archivo, tasa anual editable, saldo base con fecha de corte, cuota, día de pago, capital, interés acumulado y saldo total.
 - **Tarjetas (ruleteo):** sección separada con las tarjetas importadas (saldo, día de pago; tasa y cuota pendientes) sin incluirlas en la bola de nieve; su control diario sigue en **Tarjetas**.
-- **Pago adicional:** alta, edición y eliminación con recálculo y desglose (interés aplicado, capital aplicado, saldo resultante).
+- **Pago adicional:** alta, edición y eliminación con recálculo y desglose (interés aplicado, capital aplicado, saldo resultante). Si la regla del calendario está vinculada a una deuda, el pago del calendario también se registra en la deuda (badge «Calendario», solo lectura en Deudas; se edita/elimina desde Movimientos).
+- **Ajustar saldo:** permite fijar capital e interés acumulado reales del banco a una fecha, guardando el antes/después y recalculando los pagos posteriores; el ajuste se puede eliminar.
 - **Extrafinanciamiento:** tipo de deuda independiente para mantener el control separado.
 
 > Las tasas y saldos de las 5 cuotas del calendario y las tasas de las 7 tarjetas deben completarse en el módulo; al hacerlo, el análisis y las proyecciones se actualizan automáticamente.
