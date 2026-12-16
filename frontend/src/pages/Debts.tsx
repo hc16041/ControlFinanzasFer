@@ -117,7 +117,112 @@ export function Debts() {
     reload()
   }
 
-  const activeCount = debts.filter((debt) => !debt.isArchived).length
+  const snowballDebts = debts.filter((debt) => debt.kind !== 'card')
+  const cardDebts = debts.filter((debt) => debt.kind === 'card')
+  const activeSnowballCount = snowballDebts.filter((debt) => !debt.isArchived).length
+  const activeCardCount = cardDebts.filter((debt) => !debt.isArchived).length
+
+  function renderDebtItem(debt: Debt) {
+    const isCard = debt.kind === 'card'
+    return (
+      <article key={debt.id} className={`debt-item${debt.isArchived ? ' archived' : ''}`}>
+        <div className="debt-head">
+          <div>
+            <div className="settings-title">
+              <strong>{debt.name}</strong>
+              <span className="badge">{KIND_LABELS[debt.kind]}</span>
+              {debt.annualRate === null && <span className="badge warning">Tasa pendiente</span>}
+              {debt.isArchived && <span className="badge muted-badge">Archivada</span>}
+            </div>
+            <div className="settings-sub muted num">
+              {formatRate(debt.annualRate)} · día de pago {debt.dueDay} · saldo base{' '}
+              {formatMoney(debt.balance)} al {dateShort(debt.balanceDate)}
+              {debt.accountName ? ` · ${debt.accountName}` : ''}
+            </div>
+          </div>
+          <div className="debt-total">
+            <span className="muted">Saldo total</span>
+            <strong className="num">{formatMoney(debt.totalBalance)}</strong>
+          </div>
+        </div>
+
+        <div className="debt-breakdown num">
+          <span>
+            Capital
+            <strong>{formatMoney(debt.capitalBalance)}</strong>
+          </span>
+          <span>
+            Interés acumulado
+            <strong>{formatMoney(debt.accruedInterest)}</strong>
+          </span>
+          <span>
+            Pago mensual
+            <strong>{debt.monthlyPayment > 0 ? formatMoney(debt.monthlyPayment) : 'Sin configurar'}</strong>
+          </span>
+        </div>
+
+        {!isCard && debt.payments.length > 0 && (
+          <ul className="debt-payments">
+            {debt.payments.map((payment) => (
+              <li key={payment.id} className="debt-payment-row">
+                <div className="settings-main">
+                  <div className="settings-title">
+                    <strong className="num">{formatMoney(payment.amount)}</strong>
+                    <span className="muted small num">{dateShort(payment.date)}</span>
+                    {payment.note && <span className="muted small">· {payment.note}</span>}
+                  </div>
+                  <div className="settings-sub muted num">
+                    Interés {formatMoney(payment.interestApplied)} · Capital{' '}
+                    {formatMoney(payment.capitalApplied)} · Saldo {formatMoney(payment.capitalAfter)}
+                  </div>
+                </div>
+                {!debt.isArchived && (
+                  <div className="tx-actions">
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={() => setPaymentModal({ debt, payment })}
+                    >
+                      Editar pago
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      onClick={() => setDeletingPayment({ debt, payment })}
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="tx-actions debt-actions">
+          {!isCard && !debt.isArchived && (
+            <button type="button" onClick={() => setPaymentModal({ debt })}>
+              Pago adicional
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => setDebtModal({ mode: 'edit', debt })}
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => void toggleArchived(debt)}
+          >
+            {debt.isArchived ? 'Reactivar' : 'Archivar'}
+          </button>
+        </div>
+      </article>
+    )
+  }
 
   return (
     <section>
@@ -156,7 +261,7 @@ export function Debts() {
               <div>
                 <h3>Análisis bola de nieve</h3>
                 <p className="muted">
-                  Ordenadas de menor a mayor saldo; el pago extra va a la primera y rota al liquidarla.
+                  Solo deudas normales y extrafinanciamientos, de menor a mayor saldo. El pago extra va a la primera y rota al liquidarla; las tarjetas se manejan con ruleteo.
                 </p>
               </div>
               <form className="debt-simulator" onSubmit={applySimulation}>
@@ -180,7 +285,7 @@ export function Debts() {
 
             <div className="metrics metrics-four">
               <div className="metric">
-                <span>Saldo total</span>
+                <span>Saldo en bola de nieve</span>
                 <strong className="num">{formatMoney(analysis.totalBalance)}</strong>
               </div>
               <div className="metric">
@@ -223,7 +328,7 @@ export function Debts() {
 
             {analysis.snowball.length === 0 ? (
               <p className="empty">
-                Agrega una deuda o importa tus tarjetas para ver el orden bola de nieve.
+                La bola de nieve solo incluye deudas normales y extrafinanciamientos. Agrega una deuda o extrafinanciamiento para calcularla; tus tarjetas quedan en la sección de ruleteo.
               </p>
             ) : (
               <ul className="settings-list debt-snowball-list">
@@ -253,122 +358,36 @@ export function Debts() {
 
           <section className="ledger-panel">
             <div className="list-head">
-              <h3>Tus deudas</h3>
+              <h3>Deudas en bola de nieve</h3>
               <span className="muted">
-                {activeCount} activa{activeCount === 1 ? '' : 's'}
+                {activeSnowballCount} activa{activeSnowballCount === 1 ? '' : 's'}
               </span>
             </div>
-            {debts.length === 0 ? (
+            {snowballDebts.length === 0 ? (
               <p className="empty">
-                Sin deudas registradas. Importa tus tarjetas o crea una deuda para controlar tasa, saldo y
-                pagos adicionales.
+                Sin deudas normales ni extrafinanciamientos registrados. Crea una deuda para controlar su tasa,
+                saldo y pagos adicionales; las tarjetas quedan aparte para ruleteo.
               </p>
             ) : (
-              <div className="debt-list">
-                {debts.map((debt) => (
-                  <article key={debt.id} className={`debt-item${debt.isArchived ? ' archived' : ''}`}>
-                    <div className="debt-head">
-                      <div>
-                        <div className="settings-title">
-                          <strong>{debt.name}</strong>
-                          <span className="badge">{KIND_LABELS[debt.kind]}</span>
-                          {debt.annualRate === null && <span className="badge warning">Tasa pendiente</span>}
-                          {debt.isArchived && <span className="badge muted-badge">Archivada</span>}
-                        </div>
-                        <div className="settings-sub muted num">
-                          {formatRate(debt.annualRate)} · día de pago {debt.dueDay} · saldo base{' '}
-                          {formatMoney(debt.balance)} al {dateShort(debt.balanceDate)}
-                          {debt.accountName ? ` · ${debt.accountName}` : ''}
-                        </div>
-                      </div>
-                      <div className="debt-total">
-                        <span className="muted">Saldo total</span>
-                        <strong className="num">{formatMoney(debt.totalBalance)}</strong>
-                      </div>
-                    </div>
-
-                    <div className="debt-breakdown num">
-                      <span>
-                        Capital
-                        <strong>{formatMoney(debt.capitalBalance)}</strong>
-                      </span>
-                      <span>
-                        Interés acumulado
-                        <strong>{formatMoney(debt.accruedInterest)}</strong>
-                      </span>
-                      <span>
-                        Pago mensual
-                        <strong>
-                          {debt.monthlyPayment > 0 ? formatMoney(debt.monthlyPayment) : 'Sin configurar'}
-                        </strong>
-                      </span>
-                    </div>
-
-                    {debt.payments.length > 0 && (
-                      <ul className="debt-payments">
-                        {debt.payments.map((payment) => (
-                          <li key={payment.id} className="debt-payment-row">
-                            <div className="settings-main">
-                              <div className="settings-title">
-                                <strong className="num">{formatMoney(payment.amount)}</strong>
-                                <span className="muted small num">{dateShort(payment.date)}</span>
-                                {payment.note && <span className="muted small">· {payment.note}</span>}
-                              </div>
-                              <div className="settings-sub muted num">
-                                Interés {formatMoney(payment.interestApplied)} · Capital{' '}
-                                {formatMoney(payment.capitalApplied)} · Saldo{' '}
-                                {formatMoney(payment.capitalAfter)}
-                              </div>
-                            </div>
-                            {!debt.isArchived && (
-                              <div className="tx-actions">
-                                <button
-                                  type="button"
-                                  className="secondary small"
-                                  onClick={() => setPaymentModal({ debt, payment })}
-                                >
-                                  Editar pago
-                                </button>
-                                <button
-                                  type="button"
-                                  className="secondary small"
-                                  onClick={() => setDeletingPayment({ debt, payment })}
-                                >
-                                  Eliminar
-                                </button>
-                              </div>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="tx-actions debt-actions">
-                      {!debt.isArchived && (
-                        <button type="button" onClick={() => setPaymentModal({ debt })}>
-                          Pago adicional
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => setDebtModal({ mode: 'edit', debt })}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary small"
-                        onClick={() => void toggleArchived(debt)}
-                      >
-                        {debt.isArchived ? 'Reactivar' : 'Archivar'}
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
+              <div className="debt-list">{snowballDebts.map(renderDebtItem)}</div>
             )}
           </section>
+
+          {cardDebts.length > 0 && (
+            <section className="ledger-panel">
+              <div className="list-head">
+                <h3>Tarjetas de crédito (ruleteo)</h3>
+                <span className="muted">
+                  {activeCardCount} activa{activeCardCount === 1 ? '' : 's'}
+                </span>
+              </div>
+              <p className="hint">
+                Las tarjetas no entran en la bola de nieve: las manejás moviendo dinero entre ellas. Su saldo,
+                límite, disponible y fechas se controlan en Tarjetas; acá quedan como registro editable.
+              </p>
+              <div className="debt-list">{cardDebts.map(renderDebtItem)}</div>
+            </section>
+          )}
 
           <details className="ledger-panel rules-panel debt-legal">
             <summary className="rules-summary">
@@ -392,6 +411,10 @@ export function Debts() {
                   <strong>Extrafinanciamiento:</strong> su saldo y cuota van separados de las operaciones
                   normales de la tarjeta (Ley del Sistema de Tarjetas de Crédito art. 18 lit. d); por eso se
                   controla como una deuda aparte con su propia tasa.
+                </li>
+                <li>
+                  <strong>Tarjetas y ruleteo:</strong> las tarjetas de crédito no se incluyen en la proyección
+                  bola de nieve; su control de límite, disponible, fechas y pagos se lleva en Tarjetas.
                 </li>
                 <li>
                   Los recargos por mora no se incluyen en este cálculo. Es una estimación referencial sobre el
@@ -612,7 +635,7 @@ function DebtFormModal({
             {kind === 'extrafinanciamiento'
               ? 'El extrafinanciamiento se controla separado del saldo normal de la tarjeta, con su propia tasa y cuota.'
               : kind === 'card'
-                ? 'Saldo revolvente normal de la tarjeta; deja los extrafinanciamientos como deudas aparte.'
+                ? 'Las tarjetas no entran en la bola de nieve; se manejan con ruleteo en Tarjetas y los extrafinanciamientos van como deudas aparte.'
                 : 'Préstamo o crédito de cuota fija. La tasa vacía queda pendiente y se calcula al 0% hasta configurarla.'}
           </p>
         </div>

@@ -44,3 +44,9 @@ Generame primero un analisis donde tengamos las deudas, con sus interes anuales,
 - Imagen `control-finanzas-fer:local` reconstruida y contenedor `control-finanzas-fer` recreado en `infra_proxy-net` conservando `/data`, `.env` y DataProtection; estado `healthy`, `/health/ready` OK, HTTPS `200` con assets nuevos (`index-B2auC9TE.js`, `index-B1ipCqYM.css`).
 - Migración `Phase5Debts` aplicada; `POST /api/debts/import-cards` importó las 7 tarjetas activas con deuda (total 13.614,97 US$) con tasa y pago mensual pendientes de configurar; el orden bola de nieve devuelto por `GET /api/debts/analysis` coincide con el documento: Niu, UNO, Agrícola Gold, BAC, EMMA Credicomer, One, Agrícola Platinum.
 - Playwright en producción (sin mutar pagos): `/deudas` muestra «Análisis bola de nieve», las 7 deudas en orden con saldo y «Tasa pendiente», aviso de cuota/tasa sin configurar, y el bloque «Cómo se calcula»; en móvil 430×932 sin overflow horizontal, inputs 16 px y botones >=44 px; nav con Deudas visible. Los demás contenedores siguen intactos.
+
+### L5 — Ajuste de alcance (2026-12-16)
+
+- Aclaración del usuario: las tarjetas de crédito no se trabajan con bola de nieve sino con **ruleteo** (mover dinero entre tarjetas para pagar tarjetas); la bola de nieve aplica solo a las demás deudas (normales y extrafinanciamientos), donde agregará los intereses.
+- Cambio: `GET /api/debts/analysis` excluye deudas `card` del orden, totales y proyección; la página `/deudas` separa «Deudas en bola de nieve» de «Tarjetas de crédito (ruleteo)» (sin acción de pago adicional en tarjetas), y la sección legal/documentación lo aclara. Sin migración de datos.
+- Tests actualizados: backend 25/25 (el test de bola de nieve incluye una tarjeta y verifica que queda fuera); frontend 16/16 (sección de tarjetas separada sin pago adicional).

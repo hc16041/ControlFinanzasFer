@@ -6,9 +6,9 @@
 
 ## 1. Foto actual de las deudas (producción)
 
-### 1.1 Tarjetas de crédito
+### 1.1 Tarjetas de crédito (ruleteo, fuera de la bola de nieve)
 
-| Orden bola de nieve | Tarjeta | Deuda actual | Límite | Disponible | Corte | Pago | Tasa anual |
+| Orden por saldo | Tarjeta | Deuda actual | Límite | Disponible | Corte | Pago | Tasa anual |
 |---:|---|---:|---:|---:|---:|---:|---|
 | 1 | Niu | 1.097,98 US$ | 1.125,00 US$ | 27,02 US$ | 22 | 16 | Pendiente de configurar |
 | 2 | UNO | 1.382,37 US$ | 1.400,00 US$ | 17,63 US$ | 19 | 13 | Pendiente de configurar |
@@ -18,6 +18,8 @@
 | 6 | One | 2.990,48 US$ | 3.625,00 US$ | 634,52 US$ | 11 | 6 | Pendiente de configurar |
 | 7 | Agrícola Platinum | 3.283,65 US$ | 3.300,00 US$ | 16,35 US$ | 9 | 3 | Pendiente de configurar |
 | | **Total** | **13.614,97 US$** | **15.450,00 US$** | **1.835,03 US$** | | | |
+
+Las tarjetas se manejan con **ruleteo** (mover dinero de unas tarjetas para pagar otras), por eso **no entran** en el orden ni en la proyección de bola de nieve; su control de saldo, límite, disponible, corte y pago está en la pantalla **Tarjetas**.
 
 ### 1.2 Cuotas de deuda del calendario (sin saldo de capital en la app)
 
@@ -34,13 +36,15 @@ Estas cinco cuotas no tienen aún saldo de capital, tasa anual ni plazo restante
 
 ### 1.3 Lectura inicial
 
-- Con solo las tarjetas, la bola de nieve empieza por **Niu (1.097,98 US$)** y sigue con **UNO**, **Agrícola Gold**, **BAC**, **EMMA Credicomer**, **One** y **Agrícola Platinum**.
+- La **bola de nieve aplica solo a deudas normales y extrafinanciamientos** (las 5 cuotas del calendario y las que registres). Las tarjetas quedan separadas para **ruleteo**.
 - Las tasas exactas de cada tarjeta/producto deben tomarse del contrato o estado de cuenta (varían por banco, producto y perfil; la Ley Contra la Usura fija topes máximos que publica el BCR cada semestre). No se asume una tasa para evitar proyecciones falsas.
 - Como referencia de costo anual simple, si el saldo total de tarjetas (13.614,97 US$) se mantuviera un año: al 24% serían ~3.267,59 US$ de intereses; al 36%, ~4.901,39 US$; al 48%, ~6.535,19 US$. Es solo sensibilidad, no una proyección de pago.
 
-## 2. Método bola de nieve
+## 2. Método bola de nieve (deudas normales y extrafinanciamientos)
 
-1. Ordenar las deudas activas de **menor a mayor saldo total** (capital + interés acumulado).
+> Las tarjetas de crédito no participan en este orden porque se manejan con ruleteo.
+
+1. Ordenar las deudas activas (tipo normal y extrafinanciamiento) de **menor a mayor saldo total** (capital + interés acumulado).
 2. Pagar el mínimo/cuota de todas cada mes.
 3. Todo pago extra mensual se dirige a la deuda **#1** hasta liquidarla.
 4. Al liquidar la #1, su cuota mínima se suma al pago extra y se dirige a la #2; así sucesivamente.
@@ -93,9 +97,9 @@ Deuda de 1.000,00 US$ al 36,5% anual con fecha de saldo 1/11/2026:
 
 ## 4. Módulo de control incluido
 
-- **Análisis bola de nieve:** orden por saldo total ascendente, simulador de pago extra mensual, meses estimados, fecha de liquidación e intereses proyectados vs. sin extra.
+- **Análisis bola de nieve:** solo deudas normales y extrafinanciamientos, orden por saldo total ascendente, simulador de pago extra mensual, meses estimados, fecha de liquidación e intereses proyectados vs. sin extra.
 - **Tus deudas:** alta/edición/archivo, tasa anual editable, saldo base con fecha de corte, cuota, día de pago, capital, interés acumulado y saldo total.
-- **Importar tarjetas:** crea perfiles de deuda desde las tarjetas activas con deuda (saldo actual, día de pago; tasa y cuota quedan pendientes de configurar).
+- **Tarjetas (ruleteo):** sección separada con las tarjetas importadas (saldo, día de pago; tasa y cuota pendientes) sin incluirlas en la bola de nieve; su control diario sigue en **Tarjetas**.
 - **Pago adicional:** alta, edición y eliminación con recálculo y desglose (interés aplicado, capital aplicado, saldo resultante).
 - **Extrafinanciamiento:** tipo de deuda independiente para mantener el control separado.
 

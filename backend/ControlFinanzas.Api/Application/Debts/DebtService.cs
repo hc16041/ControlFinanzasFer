@@ -256,7 +256,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
         var debts = await db.Debts.AsNoTracking()
             .Include(debt => debt.Account)
             .Include(debt => debt.Payments)
-            .Where(debt => !debt.IsArchived)
+            .Where(debt => !debt.IsArchived && debt.Kind != DebtKind.Card)
             .ToListAsync(cancellationToken);
         var mapped = debts
             .Select(debt => Map(debt, today))

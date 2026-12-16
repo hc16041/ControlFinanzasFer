@@ -57,25 +57,11 @@ function makeAnalysis(extraMonthly = 0) {
   return {
     asOfDate: '2026-12-15',
     extraMonthly,
-    totalBalance: 1412.6,
+    totalBalance: 912.6,
     totalMonthlyPayment: 100,
     snowball: [
       {
         rank: 1,
-        id: 'debt-2',
-        name: 'Tarjeta B',
-        kind: 'card',
-        annualRate: null,
-        capitalBalance: 500,
-        accruedInterest: 0,
-        totalBalance: 500,
-        monthlyPayment: 0,
-        dueDay: 16,
-        payoffMonth: null,
-        payoffDate: null,
-      },
-      {
-        rank: 2,
         id: 'debt-1',
         name: 'Préstamo A',
         kind: 'normal',
@@ -165,6 +151,8 @@ describe('Debts page', () => {
     expect(screen.getAllByText(/Tasa pendiente/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Interés 30,00 US\$ · Capital 100,00 US\$/).length).toBeGreaterThan(0)
     expect(screen.getByText(/Liquidarías en 12 meses/)).toBeInTheDocument()
+    const cardSection = screen.getByText('Tarjetas de crédito (ruleteo)').closest('section') as HTMLElement
+    expect(within(cardSection).queryByRole('button', { name: 'Pago adicional' })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Pago extra mensual (US$)'), { target: { value: '100' } })
     fireEvent.click(screen.getByRole('button', { name: 'Recalcular' }))
@@ -186,7 +174,7 @@ describe('Debts page', () => {
       </ToastProvider>,
     )
     await screen.findByText('Análisis bola de nieve')
-    const debtList = screen.getByText('Tus deudas').closest('section') as HTMLElement
+    const debtList = screen.getByText('Deudas en bola de nieve').closest('section') as HTMLElement
     const paymentButtons = within(debtList).getAllByRole('button', { name: 'Pago adicional' })
     fireEvent.click(paymentButtons[0])
 

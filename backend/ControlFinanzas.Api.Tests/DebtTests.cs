@@ -275,13 +275,19 @@ public sealed class DebtTests
         }));
         var big = await ReadOkAsync<DebtDto>(await client.PostAsJsonAsync("/api/debts", new
         {
-            name = "B", kind = "card", annualRate = 0m, balance = 300m,
+            name = "B", kind = "extrafinanciamiento", annualRate = 0m, balance = 300m,
             balanceDate = "2026-12-15", monthlyPayment = 100m, dueDay = 1
+        }));
+        var card = await ReadOkAsync<DebtDto>(await client.PostAsJsonAsync("/api/debts", new
+        {
+            name = "Tarjeta ruleteo", kind = "card", annualRate = 0m, balance = 50m,
+            balanceDate = "2026-12-15", monthlyPayment = 10m, dueDay = 20
         }));
 
         var baseline = await ReadOkAsync<DebtAnalysisDto>(
             await client.GetAsync("/api/debts/analysis?extraMonthly=0"));
         Assert.Equal([small.Id, big.Id], baseline.Snowball.Select(item => item.Id).ToArray());
+        Assert.DoesNotContain(baseline.Snowball, item => item.Id == card.Id);
         Assert.Equal([1, 2], baseline.Snowball.Select(item => item.Rank).ToArray());
         Assert.Equal(400m, baseline.TotalBalance);
         Assert.Equal(150m, baseline.TotalMonthlyPayment);

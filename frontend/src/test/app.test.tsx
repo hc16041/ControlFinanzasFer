@@ -154,26 +154,11 @@ const debtFixtures = [
 const debtAnalysisFixture = {
   asOfDate: '2026-12-15',
   extraMonthly: 0,
-  totalBalance: 1000,
+  totalBalance: 0,
   totalMonthlyPayment: 0,
-  snowball: [
-    {
-      rank: 1,
-      id: 'debt-1',
-      name: 'Niu',
-      kind: 'card',
-      annualRate: null,
-      capitalBalance: 1000,
-      accruedInterest: 0,
-      totalBalance: 1000,
-      monthlyPayment: 0,
-      dueDay: 16,
-      payoffMonth: null,
-      payoffDate: null,
-    },
-  ],
-  projection: { months: 600, payoffDate: null, totalInterest: 0, totalPaid: 0, nonAmortizing: true },
-  baseline: { months: 600, payoffDate: null, totalInterest: 0, totalPaid: 0, nonAmortizing: true },
+  snowball: [],
+  projection: { months: 0, payoffDate: '2026-12-15', totalInterest: 0, totalPaid: 0, nonAmortizing: false },
+  baseline: { months: 0, payoffDate: '2026-12-15', totalInterest: 0, totalPaid: 0, nonAmortizing: false },
 }
 
 const savingsGoals = [
