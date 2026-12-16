@@ -131,6 +131,51 @@ const recurringRules = [
   },
 ]
 
+const debtFixtures = [
+  {
+    id: 'debt-1',
+    name: 'Niu',
+    kind: 'card',
+    annualRate: null,
+    balance: 1000,
+    balanceDate: '2026-12-15',
+    monthlyPayment: 0,
+    dueDay: 16,
+    accountId: 'card-1',
+    accountName: 'Niu',
+    isArchived: false,
+    capitalBalance: 1000,
+    accruedInterest: 0,
+    totalBalance: 1000,
+    payments: [],
+  },
+]
+
+const debtAnalysisFixture = {
+  asOfDate: '2026-12-15',
+  extraMonthly: 0,
+  totalBalance: 1000,
+  totalMonthlyPayment: 0,
+  snowball: [
+    {
+      rank: 1,
+      id: 'debt-1',
+      name: 'Niu',
+      kind: 'card',
+      annualRate: null,
+      capitalBalance: 1000,
+      accruedInterest: 0,
+      totalBalance: 1000,
+      monthlyPayment: 0,
+      dueDay: 16,
+      payoffMonth: null,
+      payoffDate: null,
+    },
+  ],
+  projection: { months: 600, payoffDate: null, totalInterest: 0, totalPaid: 0, nonAmortizing: true },
+  baseline: { months: 600, payoffDate: null, totalInterest: 0, totalPaid: 0, nonAmortizing: true },
+}
+
 const savingsGoals = [
   {
     id: 'goal-1',
@@ -195,6 +240,8 @@ describe('App navigation smoke', () => {
         if (url === '/api/savings') {
           return ok({ account: accounts[2], balance: 100, movements: [savingsMovement] })
         }
+        if (url.startsWith('/api/debts/analysis')) return ok(debtAnalysisFixture)
+        if (url.startsWith('/api/debts')) return ok(debtFixtures)
         if (url === '/api/savings/entries' || url === '/api/savings/withdrawals') {
           return ok(savingsMovement)
         }
@@ -274,6 +321,10 @@ describe('App navigation smoke', () => {
     await screen.findByRole('heading', { name: 'Tarjetas', level: 2 })
     expect(await screen.findByText('Deuda actual')).toBeInTheDocument()
     expect(screen.getAllByText('50,00 US$').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Deudas' }))
+    await screen.findByRole('heading', { name: 'Deudas', level: 2 })
+    expect(await screen.findByText('Análisis bola de nieve')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('link', { name: 'Ahorro' }))
     await screen.findByRole('heading', { name: 'Ahorro', level: 2 })

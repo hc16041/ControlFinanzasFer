@@ -27,7 +27,15 @@ Continúa la Fase 1 (`docs/SPEC.md`) sin romper sus reglas: un solo libro de mov
 - No afectan presupuesto, totales de gasto/ingreso ni reportes.
 - Crear, editar, archivar/reactivar y ver historial; editar/eliminar un movimiento de ahorro recalcula la meta vinculada.
 
-### 2D. Diferido (no se implementa en esta fase)
+### 2D. Control de deudas (análisis bola de nieve y pagos adicionales)
+
+- Deudas propias (`normal`, `card`, `extrafinanciamiento`) con tasa anual opcional (`null` = pendiente, se calcula 0%), saldo de capital y fecha de saldo/corte, pago mensual/cuota, día de pago y vínculo opcional a cuenta tarjeta.
+- Cálculo legal salvadoreño: interés simple diario sobre capital con base 365/366 y días transcurridos; sin capitalización ni interés sobre comisiones; pago se imputa primero a intereses y luego a capital; extrafinanciamiento separado de las operaciones normales de la tarjeta (Ley del Sistema de Tarjetas de Crédito arts. 17, 18, 22; Ley de Protección al Consumidor art. 12; Ley Contra la Usura art. 13-B).
+- Pago adicional (alta/edición/eliminación) con fecha entre la fecha del saldo y hoy; recalcula cronológicamente el saldo, interés acumulado y desglose interés/capital; rechaza pagos que excedan el saldo.
+- Análisis bola de nieve: orden ascendente por saldo total, simulación con pago extra mensual y comparación contra línea base (meses, fecha de liquidación, interés total, pagos liberados que rotan a la siguiente deuda).
+- `POST /api/debts/import-cards` importa tarjetas activas con deuda > 0 sin vínculo previo; tasa y pago mensual quedan pendientes. Documento de análisis: `docs/analisis-deudas-bola-nieve.md`.
+
+### 2E. Diferido (no se implementa en esta fase)
 
 Presupuesto por plantilla automático, resumen anual de presupuesto y recordatorios.
 
@@ -145,6 +153,14 @@ Todas requieren sesión.
   - `payments` = transferencias del mes con destino en la tarjeta.
   - `debt`, `creditLimit`, `availableCredit` = valores actuales de la cuenta.
 
+### Deudas
+
+- `GET /api/debts?includeArchived=false` → `DebtDto[]` con saldos calculados, interés acumulado, total y pagos con desglose.
+- `GET /api/debts/analysis?extraMonthly=0` → `{ asOfDate, extraMonthly, totalBalance, totalMonthlyPayment, snowball: [{ rank, id, name, kind, annualRate, capitalBalance, accruedInterest, totalBalance, monthlyPayment, dueDay, payoffMonth, payoffDate }], projection, baseline }`.
+- `POST /api/debts` / `PUT /api/debts/{id}` `{ name, kind, annualRate?, balance, balanceDate, monthlyPayment, dueDay }`; `POST /api/debts/{id}/archive` y `/restore`.
+- `POST /api/debts/import-cards` → `{ imported, debts }`.
+- `POST /api/debts/{id}/payments` y `PUT/DELETE /api/debts/{id}/payments/{paymentId}` `{ amount, date?, note? }` → pago aplicado con recálculo.
+
 ### Ahorro y metas
 
 - `GET /api/savings` → `{ account, balance, movements[] }` con movimientos `savings` y ajustes de la cuenta Ahorro.
@@ -156,7 +172,8 @@ Todas requieren sesión.
 
 ## 5. UI
 
-- Navegación: Movimientos, Presupuesto, Tarjetas, Ahorro, Calendario, **Reportes**, Configuración.
+- Navegación: Movimientos, Presupuesto, Tarjetas, **Deudas**, Ahorro, Calendario, **Reportes**, Configuración.
+- **Deudas** (`/deudas`): análisis bola de nieve con simulador de pago extra, alta/edición/archivo de deudas, importación de tarjetas, pago adicional con recálculo legal y desglose interés/capital, historial de pagos y explicación de cálculo.
 - **Calendario**: mismo diseño; eventos desde `/api/calendar`; KPIs desde totales del backend; botón **Registrar pago** en ocurrencias pendientes (modal con monto editable, cuenta de origen, nota; para reglas de categoría Ahorro oculta la cuenta, muestra la meta/selector si hay varias activas y avisa que no duplica un ahorro ya registrado en la fecha; fecha = la del evento); badge **Pagado** cuando corresponde; sección **Reglas recurrentes** debajo con listar/crear/editar/archivar/reactivar (nombre, tipo, monto, categoría de gasto, cuenta por defecto opcional, días del mes o días de la semana, y opción **Montos distintos por día** con filas día/gasto/descuento/total).
 - **Reportes** (`/reportes`): selector de mes; tarjetas de totales; tabla de gasto por categoría con mes anterior, variación y botón Exportar CSV; evolución mensual (12 meses) con ingresos/gastos/neto; tabla de tarjetas del mes.
 - **Ahorro**: saldo y movimientos propios; Entrada/Salida sin selector de cuenta (con selector de meta si hay varias activas) y actualización automática de la meta; sección **Metas de ahorro** con progreso, historial, editar, archivar/reactivar y ver archivadas.

@@ -12,6 +12,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<RecurringRule> RecurringRules => Set<RecurringRule>();
     public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
     public DbSet<SavingsGoalMovement> SavingsGoalMovements => Set<SavingsGoalMovement>();
+    public DbSet<Debt> Debts => Set<Debt>();
+    public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -83,6 +85,37 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(item => item.AccountId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Debt>(entity =>
+        {
+            entity.ToTable("debts");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Kind).HasConversion<string>().HasMaxLength(24).IsRequired();
+            entity.Property(item => item.AnnualRate).HasPrecision(8, 2);
+            entity.Property(item => item.InitialBalance).HasPrecision(12, 2);
+            entity.Property(item => item.MonthlyPayment).HasPrecision(12, 2);
+            entity.HasIndex(item => item.Name);
+            entity.HasIndex(item => item.AccountId);
+            entity.HasOne(item => item.Account)
+                .WithMany()
+                .HasForeignKey(item => item.AccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(item => item.Payments)
+                .WithOne(payment => payment.Debt)
+                .HasForeignKey(payment => payment.DebtId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DebtPayment>(entity =>
+        {
+            entity.ToTable("debt_payments");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Amount).HasPrecision(12, 2);
+            entity.Property(item => item.Note).HasMaxLength(500);
+            entity.HasIndex(item => item.DebtId);
+            entity.HasIndex(item => item.Date);
         });
 
         modelBuilder.Entity<SavingsGoal>(entity =>

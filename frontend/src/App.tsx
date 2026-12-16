@@ -5,6 +5,7 @@ import { ToastProvider } from './components/Toast'
 import { Budgets } from './pages/Budgets'
 import { Calendar } from './pages/Calendar'
 import { Cards } from './pages/Cards'
+import { Debts } from './pages/Debts'
 import { Login } from './pages/Login'
 import { Movements } from './pages/Movements'
 import { Reports } from './pages/Reports'
@@ -35,6 +36,7 @@ export default function App() {
                 <Route path="/movimientos" element={<Movements />} />
                 <Route path="/presupuesto" element={<Budgets />} />
                 <Route path="/tarjetas" element={<Cards />} />
+                <Route path="/deudas" element={<Debts />} />
                 <Route path="/ahorro" element={<Savings />} />
                 <Route path="/calendario" element={<Calendar />} />
                 <Route path="/reportes" element={<Reports />} />

@@ -194,6 +194,98 @@ export interface CardsReport {
   totalPayments: number
 }
 
+export type DebtKind = 'normal' | 'card' | 'extrafinanciamiento'
+
+export interface DebtPayment {
+  id: string
+  amount: number
+  date: string
+  note: string | null
+  interestApplied: number
+  capitalApplied: number
+  unapplied: number
+  capitalAfter: number
+  interestAfter: number
+  createdAt: string
+}
+
+export interface Debt {
+  id: string
+  name: string
+  kind: DebtKind
+  annualRate: number | null
+  balance: number
+  balanceDate: string
+  monthlyPayment: number
+  dueDay: number
+  accountId: string | null
+  accountName: string | null
+  isArchived: boolean
+  capitalBalance: number
+  accruedInterest: number
+  totalBalance: number
+  payments: DebtPayment[]
+}
+
+export interface DebtInput {
+  name: string
+  kind: DebtKind
+  annualRate: number | null
+  balance: number
+  balanceDate: string
+  monthlyPayment: number
+  dueDay: number
+}
+
+export interface DebtPaymentInput {
+  amount: number
+  date?: string
+  note?: string
+}
+
+export interface DebtPaymentResult {
+  debt: Debt
+  payment: DebtPayment
+}
+
+export interface DebtProjection {
+  months: number
+  payoffDate: string | null
+  totalInterest: number
+  totalPaid: number
+  nonAmortizing: boolean
+}
+
+export interface DebtAnalysisItem {
+  rank: number
+  id: string
+  name: string
+  kind: DebtKind
+  annualRate: number | null
+  capitalBalance: number
+  accruedInterest: number
+  totalBalance: number
+  monthlyPayment: number
+  dueDay: number
+  payoffMonth: number | null
+  payoffDate: string | null
+}
+
+export interface DebtAnalysis {
+  asOfDate: string
+  extraMonthly: number
+  totalBalance: number
+  totalMonthlyPayment: number
+  snowball: DebtAnalysisItem[]
+  projection: DebtProjection
+  baseline: DebtProjection
+}
+
+export interface ImportCardsResult {
+  imported: number
+  debts: Debt[]
+}
+
 export type SavingsGoalMovementType = 'contribution' | 'withdrawal'
 
 export interface SavingsGoalMovement {
@@ -392,6 +484,30 @@ export const api = {
     ),
   getReportCards: (month: string) =>
     request<CardsReport>(`/api/reports/cards?month=${encodeURIComponent(month)}`),
+
+  getDebts: (includeArchived = false) =>
+    request<Debt[]>(`/api/debts${includeArchived ? '?includeArchived=true' : ''}`),
+  getDebtAnalysis: (extraMonthly = 0) =>
+    request<DebtAnalysis>(`/api/debts/analysis?extraMonthly=${encodeURIComponent(String(extraMonthly))}`),
+  createDebt: (input: DebtInput) =>
+    request<Debt>('/api/debts', { method: 'POST', body: jsonBody(input) }),
+  updateDebt: (id: string, input: DebtInput) =>
+    request<Debt>(`/api/debts/${id}`, { method: 'PUT', body: jsonBody(input) }),
+  archiveDebt: (id: string) =>
+    request<Debt>(`/api/debts/${id}/archive`, { method: 'POST' }),
+  restoreDebt: (id: string) =>
+    request<Debt>(`/api/debts/${id}/restore`, { method: 'POST' }),
+  importCardsToDebts: () =>
+    request<ImportCardsResult>('/api/debts/import-cards', { method: 'POST' }),
+  addDebtPayment: (debtId: string, input: DebtPaymentInput) =>
+    request<DebtPaymentResult>(`/api/debts/${debtId}/payments`, { method: 'POST', body: jsonBody(input) }),
+  updateDebtPayment: (debtId: string, paymentId: string, input: DebtPaymentInput) =>
+    request<DebtPaymentResult>(`/api/debts/${debtId}/payments/${paymentId}`, {
+      method: 'PUT',
+      body: jsonBody(input),
+    }),
+  deleteDebtPayment: (debtId: string, paymentId: string) =>
+    request<Debt>(`/api/debts/${debtId}/payments/${paymentId}`, { method: 'DELETE' }),
 
   getSavingsGoals: (includeArchived = false) =>
     request<SavingsGoal[]>(`/api/savings-goals${includeArchived ? '?includeArchived=true' : ''}`),

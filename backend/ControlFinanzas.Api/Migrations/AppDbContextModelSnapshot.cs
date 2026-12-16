@@ -121,6 +121,96 @@ namespace ControlFinanzas.Api.Migrations
                     b.ToTable("categories", (string)null);
                 });
 
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.Debt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("AnnualRate")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("BalanceDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DueDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("InitialBalance")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("MonthlyPayment")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Name");
+
+                    b.ToTable("debts", (string)null);
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.DebtPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DebtId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("DebtId");
+
+                    b.ToTable("debt_payments", (string)null);
+                });
+
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.Movement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -318,6 +408,27 @@ namespace ControlFinanzas.Api.Migrations
                     b.Navigation("Category");
                 });
 
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.Debt", b =>
+                {
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.DebtPayment", b =>
+                {
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.Debt", "Debt")
+                        .WithMany("Payments")
+                        .HasForeignKey("DebtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Debt");
+                });
+
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.Movement", b =>
                 {
                     b.HasOne("ControlFinanzas.Api.Domain.Entities.Category", "Category")
@@ -376,6 +487,11 @@ namespace ControlFinanzas.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Goal");
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.Debt", b =>
+                {
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.SavingsGoal", b =>

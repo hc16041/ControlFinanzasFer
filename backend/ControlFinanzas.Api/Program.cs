@@ -6,6 +6,7 @@ using ControlFinanzas.Api.Application.Budgets;
 using ControlFinanzas.Api.Application.Calendar;
 using ControlFinanzas.Api.Application.Categories;
 using ControlFinanzas.Api.Application.Common;
+using ControlFinanzas.Api.Application.Debts;
 using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Reports;
 using ControlFinanzas.Api.Application.Savings;
@@ -44,6 +45,7 @@ builder.Services.AddScoped<RecurringRuleService>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<SavingsGoalService>();
+builder.Services.AddScoped<DebtService>();
 
 builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
 {
@@ -182,6 +184,7 @@ app.MapSavingsEndpoints();
 app.MapCalendarEndpoints();
 app.MapReportEndpoints();
 app.MapGoalEndpoints();
+app.MapDebtEndpoints();
 
 app.MapFallback(async context =>
 {

@@ -34,6 +34,22 @@ public static class EnumText
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 
+    public static string ToApi(DebtKind value) => value switch
+    {
+        DebtKind.Normal => "normal",
+        DebtKind.Card => "card",
+        DebtKind.ExtraFinanciamiento => "extrafinanciamiento",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static DebtKind ParseDebtKind(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "normal" => DebtKind.Normal,
+        "card" => DebtKind.Card,
+        "extrafinanciamiento" => DebtKind.ExtraFinanciamiento,
+        _ => throw AppException.BadRequest("INVALID_DEBT_KIND", "Tipo de deuda inválido.")
+    };
+
     public static string ToApi(TransactionType value) => value switch
     {
         TransactionType.Expense => "expense",
