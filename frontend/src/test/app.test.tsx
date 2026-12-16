@@ -249,6 +249,8 @@ describe('App navigation smoke', () => {
               },
             ],
             totalDebt: 50,
+            totalCreditLimit: 500,
+            totalAvailableCredit: 450,
             totalCharges: 50,
             totalPayments: 0,
           })

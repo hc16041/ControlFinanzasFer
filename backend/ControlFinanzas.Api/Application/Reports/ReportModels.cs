@@ -32,5 +32,7 @@ public sealed record CardsReportDto(
     string Month,
     IReadOnlyList<CardReportItemDto> Items,
     decimal TotalDebt,
+    decimal TotalCreditLimit,
+    decimal TotalAvailableCredit,
     decimal TotalCharges,
     decimal TotalPayments);

@@ -639,6 +639,8 @@ public sealed class Phase2Tests
         Assert.Equal(0m, other.Charges);
         Assert.Equal(0m, other.Payments);
         Assert.Equal(105m, cardsReport.TotalDebt);
+        Assert.Equal(500m, cardsReport.TotalCreditLimit);
+        Assert.Equal(395m, cardsReport.TotalAvailableCredit);
         Assert.Equal(50m, cardsReport.TotalCharges);
         Assert.Equal(60m, cardsReport.TotalPayments);
     }

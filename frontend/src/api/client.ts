@@ -188,6 +188,8 @@ export interface CardsReport {
   month: string
   items: CardReportItem[]
   totalDebt: number
+  totalCreditLimit: number
+  totalAvailableCredit: number
   totalCharges: number
   totalPayments: number
 }

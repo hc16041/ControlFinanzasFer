@@ -140,7 +140,7 @@ Todas requieren sesión.
 
 - `GET /api/reports/summary?month=yyyy-MM` → `{ month, totalExpenses, totalIncome, net, totalPreviousExpenses, categories: [{ categoryId, categoryName, amount, previousAmount, variation }] }` (categorías con gasto en el mes o en el anterior; ordenadas por monto actual descendente).
 - `GET /api/reports/evolution?to=yyyy-MM&months=12` → `{ items: [{ month, expenses, income, net }] }` (meses consecutivos terminando en `to`, incluye meses en cero; `months` 1–24).
-- `GET /api/reports/cards?month=yyyy-MM` → `{ month, items: [{ accountId, name, debt, creditLimit, availableCredit, charges, payments }], totalDebt, totalCharges, totalPayments }`:
+- `GET /api/reports/cards?month=yyyy-MM` → `{ month, items: [{ accountId, name, debt, creditLimit, availableCredit, charges, payments }], totalDebt, totalCreditLimit, totalAvailableCredit, totalCharges, totalPayments }` (los totales de límite/disponible suman solo tarjetas con valor no nulo):
   - `charges` = gastos del mes con origen en la tarjeta.
   - `payments` = transferencias del mes con destino en la tarjeta.
   - `debt`, `creditLimit`, `availableCredit` = valores actuales de la cuenta.

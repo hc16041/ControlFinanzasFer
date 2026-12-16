@@ -163,6 +163,8 @@ public sealed class ReportService(AppDbContext db, IClock clock, AccountService 
             MonthText.Format(month),
             items,
             Money.Normalize(items.Sum(item => item.Debt)),
+            Money.Normalize(items.Sum(item => item.CreditLimit ?? 0m)),
+            Money.Normalize(items.Sum(item => item.AvailableCredit ?? 0m)),
             Money.Normalize(items.Sum(item => item.Charges)),
             Money.Normalize(items.Sum(item => item.Payments)));
     }

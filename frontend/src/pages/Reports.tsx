@@ -279,8 +279,14 @@ export function Reports() {
                     <tr>
                       <td>Total</td>
                       <td className="num-col num">{formatMoney(cards.totalDebt)}</td>
-                      <td className="num-col" />
-                      <td className="num-col" />
+                      <td className="num-col num">{formatMoney(cards.totalCreditLimit)}</td>
+                      <td
+                        className={`num-col num ${
+                          cards.totalAvailableCredit < 0 ? 'negative' : ''
+                        }`}
+                      >
+                        {formatMoney(cards.totalAvailableCredit)}
+                      </td>
                       <td className="num-col num">{formatMoney(cards.totalCharges)}</td>
                       <td className="num-col num">{formatMoney(cards.totalPayments)}</td>
                     </tr>
