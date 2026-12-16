@@ -18,7 +18,7 @@
 
 - T1 | S1, S2, S3, S4, S5 | inline | done | Backend: entidades/migración `Phase5Debts`, `DebtCalculator`, `DebtService`, endpoints `/api/debts`; tests 25/25
 - T2 | S6, S7 | inline | done | Frontend: página `/deudas`, nav, API/tipos, CSS, modal de deuda y pago adicional; `docs/analisis-deudas-bola-nieve.md`; tests 16/16, build y lint OK
-- T3 | S7 | inline | pending | Deploy, verificación en producción, importar tarjetas y docs/spec update
+- T3 | S7 | inline | done | Imagen reconstruida y contenedor recreado (`healthy`); migración `Phase5Debts` aplicada; 7 tarjetas importadas al módulo; verificado por API y Playwright
 
 ## Log
 
@@ -38,3 +38,9 @@ Generame primero un analisis donde tengamos las deudas, con sus interes anuales,
 - Backend: `dotnet test backend/ControlFinanzas.sln` → 25/25. Tests nuevos en `DebtTests.cs`: interés simple diario con año bisiesto; pago adicional con desglose interés/capital, edición y eliminación con recálculo; validación de fechas/pago excedido/fecha de saldo posterior a pagos; extrafinanciamiento separado y tasa pendiente; importación de tarjetas sin duplicados; análisis bola de nieve con y sin pago extra (meses 3 → 2, fecha de liquidación) y detección de deuda no amortizable.
 - Frontend: `npm test` → 16/16; `npm run build` OK; `npm run lint` exit 0 (solo warnings preexistentes). Tests nuevos: página Deudas con análisis, tasa pendiente, desglose de pago y recálculo con pago extra; modal de pago adicional enviando POST; smoke de navegación con Deudas.
 - `docs/analisis-deudas-bola-nieve.md` y `docs/SPEC-FASE2.md` actualizados.
+
+### L4 — Despliegue y verificación en producción (2026-12-16)
+
+- Imagen `control-finanzas-fer:local` reconstruida y contenedor `control-finanzas-fer` recreado en `infra_proxy-net` conservando `/data`, `.env` y DataProtection; estado `healthy`, `/health/ready` OK, HTTPS `200` con assets nuevos (`index-B2auC9TE.js`, `index-B1ipCqYM.css`).
+- Migración `Phase5Debts` aplicada; `POST /api/debts/import-cards` importó las 7 tarjetas activas con deuda (total 13.614,97 US$) con tasa y pago mensual pendientes de configurar; el orden bola de nieve devuelto por `GET /api/debts/analysis` coincide con el documento: Niu, UNO, Agrícola Gold, BAC, EMMA Credicomer, One, Agrícola Platinum.
+- Playwright en producción (sin mutar pagos): `/deudas` muestra «Análisis bola de nieve», las 7 deudas en orden con saldo y «Tasa pendiente», aviso de cuota/tasa sin configurar, y el bloque «Cómo se calcula»; en móvil 430×932 sin overflow horizontal, inputs 16 px y botones >=44 px; nav con Deudas visible. Los demás contenedores siguen intactos.
