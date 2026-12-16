@@ -17,7 +17,7 @@
 
 - T1 | S1, S2, S3 | inline | done | Backend `RecurringRule.DebtId`, `DebtPayment.MovementId`, migración `Phase6DebtLinksAndAdjustments`, validación/DTO, pago de calendario vinculado y sincronización al editar/eliminar movimiento
 - T2 | S4 | inline | done | Backend `DebtAdjustment`, ledger cronológico con ajustes, endpoints POST/DELETE, validaciones y tests 28/28
-- T3 | S5, S6 | inline | pending | Frontend Deudas adjustment UI/payment badge, Calendar rule link UI/payment hint, tests/build, docs, deploy, production link/verification
+- T3 | S5, S6 | inline | done | Frontend Deudas adjustment UI/payment badge, Calendar rule link UI/payment hint; tests 17/17, build/lint OK; docs actualizados; desplegado y 5 reglas de producción vinculadas vía API
 
 ## Log
 
@@ -38,3 +38,9 @@ respuesta aclaratoria: es de agregar ese vinculo entonces
 - Backend: `dotnet test backend/ControlFinanzas.sln` → 28/28. Tests nuevos: regla de deuda vinculada actualiza deuda y banco al pagar, sincroniza al editar movimiento, revierte al eliminar, pagos vinculados rechazan edición/eliminación desde Deudas; validación de vínculo solo para kind debt/no tarjeta; ajuste de saldo fija capital/interés reales, guarda antes/después, recalcula pagos posteriores, elimina y revierte, rechaza sin cambios y fechas inválidas.
 - Frontend: `npm test` → 17/17; `npm run build` OK; `npm run lint` exit 0 (solo warnings preexistentes). Tests nuevos: modal Ajustar saldo envía capital/interés/nota; fixtures actualizados con movimientos vinculados/ajustes.
 - `docs/SPEC-FASE2.md` y `docs/analisis-deudas-bola-nieve.md` actualizados.
+
+### L4 — Despliegue y verificación en producción (2026-12-16)
+
+- Imagen `control-finanzas-fer:local` reconstruida y contenedor `control-finanzas-fer` recreado conservando `/data`, `.env` y DataProtection; migración `Phase6DebtLinksAndAdjustments` aplicada; `healthy`, `/health/ready` OK, HTTPS `200`, assets nuevos `index-HRtLjIZ0.js` / `index-B1ipCqYM.css`.
+- Vínculos creados en producción (5/5 reglas `debt`): BAC Extra → Bac extrafinanciamiento; BAC Préstamo → Bac Préstamo; Banco Agrícola → BA Préstamo; Cuscatlán Extra 1 → Cusca Extra 1; Cuscatlán Extra 2 → Cusca extra 2. Totales del calendario siguen 573,90 + 647,84 = 1.221,74; deudas no-tarjeta 27.760,65.
+- Playwright en producción (sin registrar pagos): `/deudas` muestra 5 botones «Ajustar saldo», el modal abre con fecha de hoy, capital/interés reales precargados y total resultante; `/calendario` lista las 5 reglas con «Deuda: …» y el modal de pago de Banco Agrícola avisa que también se registrará en «BA Préstamo»; sin overflow. Resto de contenedores intactos.
