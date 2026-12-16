@@ -204,7 +204,7 @@ export function Debts() {
             {analysis.snowball.length > 0 && (
               <p className="hint num">
                 {analysis.projection.nonAmortizing
-                  ? 'Con los pagos mensuales actuales la deuda no se liquida porque el pago no cubre los intereses. Ajusta la cuota o agrega un pago extra mensual.'
+                  ? 'Con los pagos mensuales actuales la deuda no se liquida (cuota sin configurar o insuficiente para cubrir intereses). Ajusta la cuota o agrega un pago extra mensual.'
                   : analysis.projection.payoffDate
                     ? `Liquidarías en ${analysis.projection.months} mes${analysis.projection.months === 1 ? '' : 'es'} (${dateLong(analysis.projection.payoffDate)}) pagando ${formatMoney(analysis.projection.totalInterest)} de intereses.`
                     : ''}
