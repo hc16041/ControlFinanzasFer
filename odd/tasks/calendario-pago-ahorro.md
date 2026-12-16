@@ -16,7 +16,7 @@
 
 - T1 | S1, S2, S3 | inline | done | Backend: rama Ahorro en `CalendarService.PayOccurrenceAsync`, reutilización de ahorro sin vincular, aporte a meta y rollback; tests 19/19
 - T2 | S4 | inline | done | Frontend: `PayCalendarRequest.goalId`, modal condicional (sin cuenta, meta/selector, aviso), carga de metas en Calendario; tests 14/14, build y lint OK
-- T3 | S4, S5 | inline | pending | Deploy, verificación en producción y documentación
+- T3 | S4, S5 | inline | done | Imagen reconstruida y contenedor recreado (`healthy`); assets nuevos servidos; verificado por API y Playwright en producción
 
 ## Log
 
@@ -35,3 +35,9 @@ ahora una mejora adicional vaya en el calendario uno puede dar a pagar x cosa, p
 - Backend: `dotnet test backend/ControlFinanzas.sln` → 19/19. Tests nuevos: pagar Ahorro Empresarial crea `savings` + aporte a meta, no exige cuenta ni suma gasto/presupuesto, mes siguiente crea otro; pago con ahorro manual previo en la fecha reutiliza el mismo movimiento (mismo id) sin duplicar saldo/meta/movimientos, y el mes siguiente sí crea uno nuevo; múltiples metas exigen `goalId` y hacen rollback si falta.
 - Frontend: `npm test` → 14/14; `npm run build` OK; `npm run lint` exit 0 (solo warnings preexistentes). Tests nuevos del modal: oculta cuenta para Ahorro, envía meta única/`goalId` y exige elegir meta con varias; conserva cuenta obligatoria en reglas normales.
 - `docs/SPEC-FASE2.md` actualizado (calendario, API pay y UI).
+
+### L4 — Despliegue y verificación en producción (2026-12-15)
+
+- Imagen `control-finanzas-fer:local` reconstruida y contenedor `control-finanzas-fer` recreado en `infra_proxy-net` conservando `/data`, `.env` y DataProtection; estado `healthy`, `/health/ready` OK, HTTPS `200` con assets nuevos (`index-UshuJutU.js`, `index-CuZVGTXQ.css`).
+- Verificación productiva de solo lectura (sin marcar el pago del 30/12): sigue existiendo un único movimiento `savings` del 2026-12-30 por 50 US$ (sin regla vinculada), saldo Ahorro 200 US$, meta `Ahorro Por Inercia` con 200 US$ y 1 movimiento, y el evento `Ahorro Empresarial` del 30/12 pendiente. Al pulsar «Registrar pago» se vinculará ese movimiento (mismo id) sin crear otro ni modificar meta/saldo; el 30/01/2027 creará uno nuevo con aporte.
+- Playwright en producción: el modal `Registrar pago · Ahorro Empresarial` muestra solo Monto y Nota (sin Cuenta de origen), con avisos de meta única `Ahorro Por Inercia` y de no duplicar si ya existe ahorro en la fecha; monto precargado 50.
