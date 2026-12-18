@@ -104,6 +104,27 @@ El frontend es una PWA instalable y requiere HTTPS (el despliegue detrás de Ngi
 - Cuando un despliegue nuevo genera otro service worker, la app muestra un aviso para actualizar sin perder el trabajo en curso.
 - El service worker solo se registra en builds de producción (`npm run build` / Docker); en desarrollo Vite no lo activa.
 
+### Notificaciones push
+
+Los recordatorios push avisan **un día antes** del vencimiento de pago de:
+
+- tarjetas activas con deuda y día de pago configurado;
+- deudas/préstamos activos no-tarjeta con saldo y pago mensual configurado (o con una cuota vinculada en el calendario);
+- cuotas de deuda del calendario sin vínculo a una deuda registrada y sin nombre duplicado.
+
+Configuración:
+
+1. Generar las claves VAPID:
+   ```sh
+   dotnet run --project backend/ControlFinanzas.Api -- --generate-vapid-keys
+   ```
+2. Definir en el entorno del contenedor o `.env`:
+   - `NOTIFICATIONS_VAPID_PUBLIC_KEY` / `NOTIFICATIONS_VAPID_PRIVATE_KEY` (las imprime el comando anterior).
+   - `NOTIFICATIONS_SUBJECT`: contacto VAPID, por ejemplo `mailto:tu@correo.com`.
+   - `NOTIFICATIONS_HOUR`: hora local (0-23) desde la que se revisan los vencimientos; default `9` en `Finance__TimeZone` (`America/El_Salvador`).
+3. Abrir **Configuración → Notificaciones → Activar notificaciones** en el teléfono o navegador. En iPhone primero hay que instalar la PWA y abrirla desde el ícono en inicio. El botón **Enviar prueba** permite comprobar la recepción.
+4. El backend revisa cada 15 minutos desde la hora configurada, envía un único push resumido por suscripción, no repite el mismo recordatorio en el mismo dispositivo, reintenta fallas transitorias y elimina suscripciones vencidas (HTTP 404/410). No se cachean respuestas de `/api` ni datos financieros en el service worker.
+
 Sin Docker:
 
 ```sh

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ControlFinanzas.Api.Tests;
 
@@ -17,6 +18,7 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
     private readonly bool _seedDefaults;
     private readonly Dictionary<string, string?> _extraSettings;
     private readonly TimeProvider? _timeProvider;
+    private readonly Action<IServiceCollection>? _configureServices;
 
     public string DbPath { get; } = Path.Combine(
         Path.GetTempPath(),
@@ -26,24 +28,28 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
     public TestAppFactory(
         bool seedDefaults = false,
         Dictionary<string, string?>? extraSettings = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         _seedDefaults = seedDefaults;
         _extraSettings = extraSettings ?? [];
         _timeProvider = timeProvider;
+        _configureServices = configureServices;
         Directory.CreateDirectory(Path.GetDirectoryName(DbPath)!);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        if (_timeProvider is not null)
+        builder.ConfigureServices(services =>
         {
-            builder.ConfigureServices(services =>
-                Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<TimeProvider>(
-                    services,
-                    _timeProvider));
-        }
+            if (_timeProvider is not null)
+            {
+                ServiceCollectionServiceExtensions.AddSingleton<TimeProvider>(services, _timeProvider);
+            }
+
+            _configureServices?.Invoke(services);
+        });
 
         builder.ConfigureAppConfiguration((_, configuration) =>
         {

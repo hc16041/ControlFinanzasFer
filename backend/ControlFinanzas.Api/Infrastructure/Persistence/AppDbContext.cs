@@ -15,6 +15,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Debt> Debts => Set<Debt>();
     public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
     public DbSet<DebtAdjustment> DebtAdjustments => Set<DebtAdjustment>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -178,6 +180,30 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(item => item.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PushSubscription>(entity =>
+        {
+            entity.ToTable("push_subscriptions");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Endpoint).HasMaxLength(2048).IsRequired();
+            entity.Property(item => item.P256dh).HasMaxLength(256).IsRequired();
+            entity.Property(item => item.Auth).HasMaxLength(128).IsRequired();
+            entity.Property(item => item.UserAgent).HasMaxLength(512);
+            entity.HasIndex(item => item.Endpoint).IsUnique();
+            entity.HasMany(item => item.Deliveries)
+                .WithOne(delivery => delivery.Subscription)
+                .HasForeignKey(delivery => delivery.SubscriptionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NotificationDelivery>(entity =>
+        {
+            entity.ToTable("notification_deliveries");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.ReminderKey).HasMaxLength(160).IsRequired();
+            entity.HasIndex(item => new { item.SubscriptionId, item.ReminderKey }).IsUnique();
+            entity.HasIndex(item => item.SentAtUtc);
         });
     }
 }

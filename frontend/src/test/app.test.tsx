@@ -288,6 +288,9 @@ describe('App navigation smoke', () => {
             totalPayments: 0,
           })
         }
+        if (url === '/api/notifications/config') {
+          return ok({ enabled: false, publicKey: null, hour: 9 })
+        }
         return ok({})
       }),
     )

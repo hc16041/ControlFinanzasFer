@@ -8,6 +8,7 @@ using ControlFinanzas.Api.Application.Categories;
 using ControlFinanzas.Api.Application.Common;
 using ControlFinanzas.Api.Application.Debts;
 using ControlFinanzas.Api.Application.Goals;
+using ControlFinanzas.Api.Application.Notifications;
 using ControlFinanzas.Api.Application.Reports;
 using ControlFinanzas.Api.Application.Savings;
 using ControlFinanzas.Api.Application.Transactions;
@@ -22,6 +23,12 @@ using Microsoft.EntityFrameworkCore;
 if (args.Contains("--hash-password", StringComparer.Ordinal))
 {
     PasswordHashCommand.Run();
+    return;
+}
+
+if (args.Contains("--generate-vapid-keys", StringComparer.Ordinal))
+{
+    VapidKeyCommand.Run();
     return;
 }
 
@@ -47,6 +54,13 @@ builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<SavingsGoalService>();
 builder.Services.AddScoped<DebtService>();
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection("Notifications"));
+builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddScoped<NotificationService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<PushNotificationBackgroundService>();
+}
 
 builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
 {
@@ -201,6 +215,7 @@ app.MapCalendarEndpoints();
 app.MapReportEndpoints();
 app.MapGoalEndpoints();
 app.MapDebtEndpoints();
+app.MapNotificationEndpoints();
 
 app.MapFallback(async context =>
 {

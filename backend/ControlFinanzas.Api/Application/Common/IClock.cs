@@ -3,6 +3,7 @@ namespace ControlFinanzas.Api.Application.Common;
 public interface IClock
 {
     DateTimeOffset UtcNow { get; }
+    DateTimeOffset LocalNow { get; }
     DateOnly Today { get; }
 }
 
@@ -18,8 +19,8 @@ public sealed class LocalClock : IClock
     }
 
     public DateTimeOffset UtcNow => _timeProvider.GetUtcNow();
-
-    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(UtcNow, _timeZone).DateTime);
+    public DateTimeOffset LocalNow => TimeZoneInfo.ConvertTime(UtcNow, _timeZone);
+    public DateOnly Today => DateOnly.FromDateTime(LocalNow.DateTime);
 
     private static TimeZoneInfo ResolveTimeZone(string? id)
     {

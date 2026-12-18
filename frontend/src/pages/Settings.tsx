@@ -10,6 +10,7 @@ import {
 } from '../api/client'
 import { AdjustBalanceModal } from '../components/AdjustBalanceModal'
 import { Modal } from '../components/Modal'
+import { PushNotificationsCard } from '../components/PushNotificationsCard'
 import { useToast } from '../components/Toast'
 import { formatMoney } from '../lib/format'
 import { ACCOUNT_TYPE_LABELS } from '../lib/transactions'
@@ -160,7 +161,7 @@ export function Settings() {
       <div className="page-head">
         <div>
           <h2>Configuración</h2>
-          <p className="page-sub">Cuentas, tarjetas y categorías.</p>
+          <p className="page-sub">Cuentas, tarjetas, categorías y notificaciones.</p>
         </div>
       </div>
 
@@ -172,6 +173,8 @@ export function Settings() {
           </button>
         </div>
       )}
+
+      <PushNotificationsCard />
 
       <div className="card">
         <div className="section-head">

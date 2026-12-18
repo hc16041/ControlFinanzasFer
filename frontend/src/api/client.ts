@@ -336,6 +336,26 @@ export interface SavingsGoal {
   movements: SavingsGoalMovement[]
 }
 
+export interface PushConfig {
+  enabled: boolean
+  publicKey: string | null
+  hour: number
+}
+
+export interface PushSubscriptionPayload {
+  endpoint: string
+  keys: {
+    p256dh: string
+    auth: string
+  }
+}
+
+export interface PushTestResult {
+  sent: number
+  expired: number
+  failed: number
+}
+
 export interface SavingsGoalInput {
   name: string
   targetAmount: number
@@ -558,6 +578,16 @@ export const api = {
     request<SavingsGoal>(`/api/savings-goals/${id}/contributions`, { method: 'POST', body: jsonBody(input) }),
   withdrawFromGoal: (id: string, input: { amount: number; date?: string; note?: string }) =>
     request<SavingsGoal>(`/api/savings-goals/${id}/withdrawals`, { method: 'POST', body: jsonBody(input) }),
+
+  getPushConfig: () => request<PushConfig>('/api/notifications/config'),
+  subscribePush: (input: PushSubscriptionPayload) =>
+    request<void>('/api/notifications/subscriptions', { method: 'POST', body: jsonBody(input) }),
+  unsubscribePush: (endpoint: string) =>
+    request<void>('/api/notifications/unsubscribe', {
+      method: 'POST',
+      body: jsonBody({ endpoint }),
+    }),
+  sendTestPush: () => request<PushTestResult>('/api/notifications/test', { method: 'POST' }),
 }
 
 export function errorMessage(error: unknown): string {

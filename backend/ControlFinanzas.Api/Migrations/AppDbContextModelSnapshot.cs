@@ -318,6 +318,75 @@ namespace ControlFinanzas.Api.Migrations
                     b.ToTable("transactions", (string)null);
                 });
 
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReminderKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("SentAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAtUtc");
+
+                    b.HasIndex("SubscriptionId", "ReminderKey")
+                        .IsUnique();
+
+                    b.ToTable("notification_deliveries", (string)null);
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.PushSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.ToTable("push_subscriptions", (string)null);
+                });
+
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.RecurringRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -532,6 +601,17 @@ namespace ControlFinanzas.Api.Migrations
                     b.Navigation("ToAccount");
                 });
 
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.HasOne("ControlFinanzas.Api.Domain.Entities.PushSubscription", "Subscription")
+                        .WithMany("Deliveries")
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Subscription");
+                });
+
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.RecurringRule", b =>
                 {
                     b.HasOne("ControlFinanzas.Api.Domain.Entities.Account", "Account")
@@ -573,6 +653,11 @@ namespace ControlFinanzas.Api.Migrations
                     b.Navigation("Adjustments");
 
                     b.Navigation("Payments");
+                });
+
+            modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.PushSubscription", b =>
+                {
+                    b.Navigation("Deliveries");
                 });
 
             modelBuilder.Entity("ControlFinanzas.Api.Domain.Entities.SavingsGoal", b =>

@@ -10,6 +10,10 @@ services:
       ConnectionStrings__Default: Data Source=/data/control-finanzas.db
       Auth__Email: ${AUTH_EMAIL:?set AUTH_EMAIL in .env}
       Auth__PasswordHash: ${AUTH_PASSWORD_HASH:?set AUTH_PASSWORD_HASH in .env}
+      Notifications__VapidPublicKey: ${NOTIFICATIONS_VAPID_PUBLIC_KEY:-}
+      Notifications__VapidPrivateKey: ${NOTIFICATIONS_VAPID_PRIVATE_KEY:-}
+      Notifications__Subject: ${NOTIFICATIONS_SUBJECT:-}
+      Notifications__Hour: ${NOTIFICATIONS_HOUR:-9}
       Seed__Defaults: "true"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5032/health/ready"]

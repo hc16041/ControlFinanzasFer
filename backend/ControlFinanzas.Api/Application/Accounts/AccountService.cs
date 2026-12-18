@@ -287,8 +287,8 @@ public sealed class AccountService(AppDbContext db, IClock clock)
         {
             debt = normalizedBalance < 0m ? -normalizedBalance : 0m;
             availableCredit = account.CreditLimit is decimal limit ? Money.Normalize(limit + normalizedBalance) : null;
-            nextCutoff = account.CutoffDay is int cutoff ? NextOccurrence(cutoff, clock.Today) : null;
-            nextDue = account.DueDay is int due ? NextOccurrence(due, clock.Today) : null;
+            nextCutoff = account.CutoffDay is int cutoff ? DueDateCalculator.NextOccurrence(cutoff, clock.Today) : null;
+            nextDue = account.DueDay is int due ? DueDateCalculator.NextOccurrence(due, clock.Today) : null;
         }
 
         return new AccountDto(
@@ -304,18 +304,5 @@ public sealed class AccountService(AppDbContext db, IClock clock)
             availableCredit,
             nextCutoff,
             nextDue);
-    }
-
-    private static DateOnly NextOccurrence(int day, DateOnly today)
-    {
-        var clamped = Math.Min(day, DateTime.DaysInMonth(today.Year, today.Month));
-        if (clamped >= today.Day)
-        {
-            return new DateOnly(today.Year, today.Month, clamped);
-        }
-
-        var nextMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(1);
-        var nextDay = Math.Min(day, DateTime.DaysInMonth(nextMonth.Year, nextMonth.Month));
-        return new DateOnly(nextMonth.Year, nextMonth.Month, nextDay);
     }
 }
