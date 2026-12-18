@@ -1,17 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api } from './api/client'
+import { ApiError, api } from './api/client'
 
 interface AuthUser {
   email: string
 }
 
-type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
+type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'offline'
 
 interface AuthContextValue {
   user: AuthUser | null
   status: AuthStatus
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  retry: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -19,6 +20,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
+  const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -30,8 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('authenticated')
         }
       })
-      .catch(() => {
-        if (!cancelled) {
+      .catch((error) => {
+        if (cancelled) return
+        if (error instanceof ApiError && error.code === 'NETWORK_ERROR') {
+          setStatus('offline')
+        } else {
           setUser(null)
           setStatus('anonymous')
         }
@@ -46,6 +51,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true
       window.removeEventListener('cf:unauthorized', onUnauthorized)
     }
+  }, [retryKey])
+
+  useEffect(() => {
+    if (status !== 'offline') return
+    const onOnline = () => {
+      setStatus('loading')
+      setRetryKey((value) => value + 1)
+    }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [status])
+
+  const retry = useCallback(() => {
+    setStatus('loading')
+    setRetryKey((value) => value + 1)
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
@@ -65,7 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ user, status, login, logout }), [user, status, login, logout])
+  const value = useMemo(
+    () => ({ user, status, login, logout, retry }),
+    [user, status, login, logout, retry],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

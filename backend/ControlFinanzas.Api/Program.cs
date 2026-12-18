@@ -15,6 +15,7 @@ using ControlFinanzas.Api.Infrastructure.Persistence;
 using ControlFinanzas.Api.Infrastructure.Security;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -158,8 +159,23 @@ app.Use(async (context, next) =>
     }
 });
 
+var staticFileContentTypes = new FileExtensionContentTypeProvider();
+staticFileContentTypes.Mappings[".webmanifest"] = "application/manifest+json";
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = staticFileContentTypes,
+    OnPrepareResponse = context =>
+    {
+        var name = context.File.Name;
+        if (name is "index.html" or "manifest.webmanifest" or "sw.js" or "registerSW.js"
+            || name.StartsWith("workbox-", StringComparison.Ordinal))
+        {
+            context.Context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+        }
+    }
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -205,6 +221,7 @@ app.MapFallback(async context =>
     }
 
     context.Response.ContentType = "text/html; charset=utf-8";
+    context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
     await context.Response.SendFileAsync(indexPath);
 });
 

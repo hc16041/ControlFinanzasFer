@@ -94,6 +94,16 @@ docker compose up -d --build
 
 El contenedor publica en `127.0.0.1:5032`, sirve el frontend compilado desde el mismo origen y aplica migraciones + seed al iniciar. Detrás de un proxy reverso (Nginx Proxy Manager, etc.) alcanza con apuntar el subdominio a `http://127.0.0.1:5032`; el backend ya procesa `X-Forwarded-For/Proto`.
 
+### Uso como app en el teléfono (PWA)
+
+El frontend es una PWA instalable y requiere HTTPS (el despliegue detrás de Nginx Proxy Manager ya lo cumple). En Chrome/Edge se puede usar **Instalar app**; en Safari iOS, **Compartir → Agregar a inicio**.
+
+- El service worker precachea el shell y los assets estáticos (incluidas las fuentes, ahora self-hosted). Las rutas `/api` y `/health` son siempre `NetworkOnly`: no se cachean datos financieros ni se permiten escrituras offline.
+- Al abrir sin conexión se muestra una pantalla **Sin conexión** con reintento automático al volver internet. Si se pierde la conexión con la app abierta, aparece un aviso.
+- El backend sirve `index.html`, `manifest.webmanifest`, `sw.js` y `workbox-*.js` con `Cache-Control: no-cache`, y reconoce `.webmanifest` como `application/manifest+json`.
+- Cuando un despliegue nuevo genera otro service worker, la app muestra un aviso para actualizar sin perder el trabajo en curso.
+- El service worker solo se registra en builds de producción (`npm run build` / Docker); en desarrollo Vite no lo activa.
+
 Sin Docker:
 
 ```sh

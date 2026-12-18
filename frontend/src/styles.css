@@ -3421,6 +3421,63 @@ section {
   }
 }
 
+.offline-card h1 {
+  margin-top: 4px;
+}
+
+.offline-banner {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-bottom: 1px solid var(--line);
+  padding: 8px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left));
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.pwa-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 100;
+  width: min(520px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  font-size: 14px;
+}
+
+.pwa-banner > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.pwa-banner .secondary.small {
+  min-height: 36px;
+  padding: 0 12px;
+  flex: none;
+}
+
+.pwa-banner .pwa-banner-close {
+  flex: none;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+}
+
+@media (max-width: 700px) {
+  .pwa-banner {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { useOnlineStatus } from '../lib/useOnlineStatus'
 import { useTheme } from '../theme'
 
 const NAV_ITEMS = [
@@ -253,6 +254,7 @@ export function Layout() {
   const location = useLocation()
   const navRef = useRef<HTMLElement>(null)
   const isMobile = useIsMobile()
+  const online = useOnlineStatus()
 
   useEffect(() => {
     const centerActive = () => {
@@ -315,6 +317,11 @@ export function Layout() {
           )}
         </div>
       </header>
+      {!online && (
+        <div className="offline-banner" role="status">
+          Sin conexión. Podés navegar, pero para guardar cambios necesitás internet.
+        </div>
+      )}
       <main className="wrap">
         <Outlet />
       </main>

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth'
 import { Layout } from './components/Layout'
+import { OfflineScreen } from './components/OfflineScreen'
 import { ToastProvider } from './components/Toast'
 import { Budgets } from './pages/Budgets'
 import { Calendar } from './pages/Calendar'
@@ -13,9 +14,12 @@ import { Savings } from './pages/Savings'
 import { Settings } from './pages/Settings'
 
 function RequireAuth() {
-  const { status } = useAuth()
+  const { status, retry } = useAuth()
   if (status === 'loading') {
     return <div className="auth-loading">Cargando…</div>
+  }
+  if (status === 'offline') {
+    return <OfflineScreen onRetry={retry} />
   }
   if (status === 'anonymous') {
     return <Navigate to="/login" replace />
