@@ -9,6 +9,8 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: [
         'favicon.ico',
+        'favicon-32x32.png',
+        'favicon-16x16.png',
         'icon.svg',
         'apple-touch-icon-180x180.png',
         'pwa-64x64.png',
