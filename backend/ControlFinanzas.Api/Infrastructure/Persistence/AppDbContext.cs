@@ -17,6 +17,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<DebtAdjustment> DebtAdjustments => Set<DebtAdjustment>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
+    public DbSet<CardPurchase> CardPurchases => Set<CardPurchase>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -204,6 +205,21 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(item => item.ReminderKey).HasMaxLength(160).IsRequired();
             entity.HasIndex(item => new { item.SubscriptionId, item.ReminderKey }).IsUnique();
             entity.HasIndex(item => item.SentAtUtc);
+        });
+
+        modelBuilder.Entity<CardPurchase>(entity =>
+        {
+            entity.ToTable("card_purchases");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.CardId).HasMaxLength(32).IsRequired();
+            entity.Property(item => item.Category).HasMaxLength(40).IsRequired();
+            entity.Property(item => item.Amount).HasPrecision(12, 2);
+            entity.Property(item => item.ReturnRate).HasPrecision(8, 2);
+            entity.Property(item => item.Savings).HasPrecision(12, 2);
+            entity.Property(item => item.CapAmount).HasPrecision(12, 2);
+            entity.Property(item => item.Note).HasMaxLength(500);
+            entity.HasIndex(item => item.Date);
+            entity.HasIndex(item => item.CardId);
         });
     }
 }

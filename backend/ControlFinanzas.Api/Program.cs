@@ -9,6 +9,7 @@ using ControlFinanzas.Api.Application.Common;
 using ControlFinanzas.Api.Application.Debts;
 using ControlFinanzas.Api.Application.Goals;
 using ControlFinanzas.Api.Application.Notifications;
+using ControlFinanzas.Api.Application.Purchases;
 using ControlFinanzas.Api.Application.Reports;
 using ControlFinanzas.Api.Application.Savings;
 using ControlFinanzas.Api.Application.Transactions;
@@ -54,6 +55,7 @@ builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<SavingsGoalService>();
 builder.Services.AddScoped<DebtService>();
+builder.Services.AddScoped<PurchaseService>();
 builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection("Notifications"));
 builder.Services.AddSingleton<IPushSender, WebPushSender>();
 builder.Services.AddScoped<NotificationService>();
@@ -216,6 +218,7 @@ app.MapReportEndpoints();
 app.MapGoalEndpoints();
 app.MapDebtEndpoints();
 app.MapNotificationEndpoints();
+app.MapPurchaseEndpoints();
 
 app.MapFallback(async context =>
 {
