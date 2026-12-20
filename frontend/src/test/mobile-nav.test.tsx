@@ -104,6 +104,7 @@ describe('Mobile navigation', () => {
     const dialog = screen.getByRole('dialog', { name: 'Más secciones' })
     expect(within(dialog).getByText('Planificación')).toBeInTheDocument()
     expect(within(dialog).getByText('Sistema')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Compras' })).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Presupuesto' })).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Ahorro' })).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Reportes' })).toBeInTheDocument()

@@ -336,6 +336,47 @@ export interface SavingsGoal {
   movements: SavingsGoalMovement[]
 }
 
+export interface CardCap {
+  cardId: string
+  name: string
+  accumulated: number
+  limit: number
+  remaining: number
+  topped: boolean
+}
+
+export interface CardPurchase {
+  id: string
+  cardId: string
+  cardName: string
+  category: string
+  amount: number
+  returnRate: number
+  savings: number
+  capAmount: number
+  countsTowardCap: boolean
+  date: string
+  note: string | null
+  createdAt: string
+}
+
+export interface PurchaseList {
+  month: string
+  purchases: CardPurchase[]
+  caps: CardCap[]
+}
+
+export interface RegisterPurchaseInput {
+  cardId: string
+  category: string
+  amount: number
+  returnRate: number
+  savings: number
+  countsTowardCap: boolean
+  date: string
+  note?: string | null
+}
+
 export interface PushConfig {
   enabled: boolean
   publicKey: string | null
@@ -578,6 +619,17 @@ export const api = {
     request<SavingsGoal>(`/api/savings-goals/${id}/contributions`, { method: 'POST', body: jsonBody(input) }),
   withdrawFromGoal: (id: string, input: { amount: number; date?: string; note?: string }) =>
     request<SavingsGoal>(`/api/savings-goals/${id}/withdrawals`, { method: 'POST', body: jsonBody(input) }),
+
+  getPurchases: (month: string) =>
+    request<PurchaseList>(`/api/purchases?month=${encodeURIComponent(month)}`),
+  registerPurchase: (input: RegisterPurchaseInput) =>
+    request<CardPurchase>('/api/purchases', { method: 'POST', body: jsonBody(input) }),
+  deletePurchase: (id: string) => request<void>(`/api/purchases/${id}`, { method: 'DELETE' }),
+  resetPurchasesMonth: (month: string) =>
+    request<{ deleted: number }>('/api/purchases/reset', {
+      method: 'POST',
+      body: jsonBody({ month }),
+    }),
 
   getPushConfig: () => request<PushConfig>('/api/notifications/config'),
   subscribePush: (input: PushSubscriptionPayload) =>

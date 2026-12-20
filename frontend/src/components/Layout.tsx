@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/movimientos', label: 'Movimientos' },
   { to: '/presupuesto', label: 'Presupuesto' },
   { to: '/tarjetas', label: 'Tarjetas' },
+  { to: '/compras', label: 'Compras' },
   { to: '/deudas', label: 'Deudas' },
   { to: '/ahorro', label: 'Ahorro' },
   { to: '/calendario', label: 'Calendario' },
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
 type NavIconName =
   | 'movimientos'
   | 'tarjetas'
+  | 'compras'
   | 'deudas'
   | 'calendario'
   | 'presupuesto'
@@ -37,6 +39,7 @@ const MORE_GROUPS: { title: string; items: { to: string; label: string; icon: Na
   {
     title: 'Planificación',
     items: [
+      { to: '/compras', label: 'Compras', icon: 'compras' },
       { to: '/presupuesto', label: 'Presupuesto', icon: 'presupuesto' },
       { to: '/ahorro', label: 'Ahorro', icon: 'ahorro' },
       { to: '/reportes', label: 'Reportes', icon: 'reportes' },
@@ -98,6 +101,13 @@ function NavIcon({ name }: { name: NavIconName }) {
         <svg {...common}>
           <rect x="3" y="5" width="18" height="14" rx="2" />
           <path d="M3 10h18" />
+        </svg>
+      )
+    case 'compras':
+      return (
+        <svg {...common}>
+          <path d="M5 8h14l-1 11H6L5 8Z" />
+          <path d="M9 8V6a3 3 0 0 1 6 0v2" />
         </svg>
       )
     case 'deudas':
