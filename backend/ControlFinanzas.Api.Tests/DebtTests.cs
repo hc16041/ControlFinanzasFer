@@ -312,6 +312,32 @@ public sealed class DebtTests
     }
 
     [Fact]
+    public async Task Snowball_analysis_excludes_settled_debts()
+    {
+        using var factory = NewFactory();
+        using var client = await factory.CreateAuthenticatedClientAsync();
+
+        var debt = await ReadOkAsync<DebtDto>(await client.PostAsJsonAsync("/api/debts", new
+        {
+            name = "Cusca extra 2", kind = "extrafinanciamiento", annualRate = 39.96m,
+            balance = 100m, balanceDate = "2026-12-15", monthlyPayment = 25.90m, dueDay = 19
+        }));
+        var adjustmentResponse = await client.PostAsJsonAsync($"/api/debts/{debt.Id}/adjustments", new
+        {
+            date = "2026-12-15", newCapital = 0m, newAccruedInterest = 0m
+        });
+        var adjusted = await ReadOkAsync<DebtAdjustmentResultDto>(adjustmentResponse);
+        Assert.Equal(0m, adjusted.Debt.TotalBalance);
+
+        var analysis = await ReadOkAsync<DebtAnalysisDto>(
+            await client.GetAsync("/api/debts/analysis?extraMonthly=0"));
+        Assert.Empty(analysis.Snowball);
+        Assert.Equal(0m, analysis.TotalBalance);
+        Assert.Equal(0m, analysis.TotalMonthlyPayment);
+        Assert.Equal(0, analysis.Projection.Months);
+    }
+
+    [Fact]
     public async Task Calendar_pay_linked_debt_rule_updates_debt_and_syncs_with_movement()
     {
         using var factory = NewFactory();

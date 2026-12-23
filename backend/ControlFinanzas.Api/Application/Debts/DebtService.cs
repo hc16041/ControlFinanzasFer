@@ -446,6 +446,7 @@ public sealed class DebtService(AppDbContext db, IClock clock, AccountService ac
             .ToListAsync(cancellationToken);
         var mapped = debts
             .Select(debt => Map(debt, today))
+            .Where(debt => debt.TotalBalance > 0m)
             .OrderBy(debt => debt.TotalBalance)
             .ThenBy(debt => debt.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();

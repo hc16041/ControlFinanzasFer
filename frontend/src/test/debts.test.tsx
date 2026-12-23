@@ -107,7 +107,7 @@ describe('Debts page', () => {
     vi.restoreAllMocks()
   })
 
-  function mockApi() {
+  function mockApi(debtList = debts) {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
@@ -154,7 +154,7 @@ describe('Debts page', () => {
           },
         })
       }
-      if (url.startsWith('/api/debts')) return ok(debts)
+      if (url.startsWith('/api/debts')) return ok(debtList)
       return ok({})
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -188,6 +188,34 @@ describe('Debts page', () => {
         ),
       ).toBe(true)
     })
+  })
+
+  it('keeps archived debts out of pending lists and shows them separately', async () => {
+    const archived = {
+      ...debts[0],
+      id: 'debt-archived',
+      name: 'Cusca extra 2',
+      isArchived: true,
+      monthlyPayment: 25.9,
+      capitalBalance: 0,
+      accruedInterest: 0,
+      totalBalance: 0,
+      payments: [],
+    }
+    mockApi([...debts, archived])
+    render(
+      <ToastProvider>
+        <Debts />
+      </ToastProvider>,
+    )
+
+    await screen.findByText('Análisis bola de nieve')
+    const activeSection = screen.getByText('Deudas en bola de nieve').closest('section') as HTMLElement
+    expect(within(activeSection).queryByText('Cusca extra 2')).not.toBeInTheDocument()
+
+    const archivedSection = screen.getByText('Deudas archivadas').closest('details') as HTMLElement
+    expect(within(archivedSection).getByText('Cusca extra 2')).toBeInTheDocument()
+    expect(within(archivedSection).getByRole('button', { name: 'Reactivar' })).toBeInTheDocument()
   })
 
   it('adds an additional payment and recalculates the debt', async () => {

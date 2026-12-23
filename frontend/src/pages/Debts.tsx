@@ -130,10 +130,12 @@ export function Debts() {
     reload()
   }
 
-  const snowballDebts = debts.filter((debt) => debt.kind !== 'card')
-  const cardDebts = debts.filter((debt) => debt.kind === 'card')
-  const activeSnowballCount = snowballDebts.filter((debt) => !debt.isArchived).length
-  const activeCardCount = cardDebts.filter((debt) => !debt.isArchived).length
+  const activeDebts = debts.filter((debt) => !debt.isArchived)
+  const archivedDebts = debts.filter((debt) => debt.isArchived)
+  const snowballDebts = activeDebts.filter((debt) => debt.kind !== 'card')
+  const cardDebts = activeDebts.filter((debt) => debt.kind === 'card')
+  const activeSnowballCount = snowballDebts.length
+  const activeCardCount = cardDebts.length
 
   function renderDebtItem(debt: Debt) {
     const isCard = debt.kind === 'card'
@@ -442,6 +444,20 @@ export function Debts() {
               </p>
               <div className="debt-list">{cardDebts.map(renderDebtItem)}</div>
             </section>
+          )}
+
+          {archivedDebts.length > 0 && (
+            <details className="ledger-panel rules-panel">
+              <summary className="rules-summary">
+                <h3>Deudas archivadas</h3>
+                <span className="muted">
+                  {archivedDebts.length} archivada{archivedDebts.length === 1 ? '' : 's'}
+                </span>
+              </summary>
+              <div className="rules-body">
+                <div className="debt-list">{archivedDebts.map(renderDebtItem)}</div>
+              </div>
+            </details>
           )}
 
           <details className="ledger-panel rules-panel debt-legal">
